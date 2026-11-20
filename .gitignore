@@ -7,6 +7,8 @@ dist/
 !.env.example
 data/incoming/**
 !data/incoming/.gitkeep
+data/incoming-docx/**
+!data/incoming-docx/.gitkeep
 data/indonesian-text/*.txt
 data/indonesian-text-sample*.txt
 # Per-story MD files are regenerated; keep bundle + report for Workers/runtime

@@ -1,0 +1,619 @@
+/**
+ * Convert Indonesian OBS 5M .docx → en_obs_tf-shaped markdown.
+ *
+ * Usage:
+ *   npm run convert:id:docx
+ *   npm run convert:id:docx -- --story=2
+ *   npm run convert:id:docx -- --offline
+ *   npm run convert:id:docx -- --no-unzip
+ */
+
+import {
+  mkdir,
+  readFile,
+  readdir,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { unzipSync } from "fflate";
+import { convertDocxToObsTfMd } from "../src/content/docxToObsTfMd.js";
+import { countTranslationTerms } from "../src/content/pdfToObsTfMd.js";
+import {
+  buildDcsStructureProfile,
+  loadStructureMap,
+} from "../src/content/structureMap.js";
+import { parseObsTfStoryMarkdown } from "../src/content/obsTfParser.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+const LANG = "id";
+const IN_DIR = path.join(ROOT, "data", "incoming-docx");
+const OUT_DIR = path.join(ROOT, "data", "obs-tf-md", LANG);
+const TRANS_DIR = path.join(OUT_DIR, "transclusions");
+const BUNDLE_PATH = path.join(OUT_DIR, "bundle.json");
+const REPORT_PATH = path.join(OUT_DIR, "structure-report.json");
+const COMPARE_PATH = path.join(OUT_DIR, "docx-compare-report.json");
+const FIXTURE_STORY1 = path.join(
+  ROOT,
+  "tests",
+  "fixtures",
+  "en_obs_tf",
+  "obs_story_1.md",
+);
+
+const DOCX_BASENAME = /^OBS (\d+) \(Indonesia\)\.docx$/i;
+const SHARED_TX = new Set([
+  "movement_2_drafting.md",
+  "movement_3_checking.md",
+  "movement_4.md",
+  "movement_5.md",
+  "conclusion.md",
+]);
+const SHARED_TX_OVERRIDE_THRESHOLD = 0.99;
+
+function argValue(flag: string): string | undefined {
+  const hit = process.argv.find((a) => a.startsWith(`${flag}=`));
+  return hit ? hit.slice(flag.length + 1) : undefined;
+}
+
+function isUnsafeZipPath(name: string): boolean {
+  if (!name || name.startsWith("/") || /^[A-Za-z]:[\\/]/.test(name)) return true;
+  const parts = name.replace(/\\/g, "/").split("/");
+  return parts.some((p) => p === "..");
+}
+
+/**
+ * Extract every `OBS N (Indonesia).docx` from any `*.zip` under incoming-docx
+ * into that folder (flat). Idempotent; ignores PDFs and other entries.
+ */
+export async function unzipIncomingDocx(dir: string): Promise<number> {
+  let zips: string[] = [];
+  try {
+    zips = (await readdir(dir)).filter((f) => f.toLowerCase().endsWith(".zip"));
+  } catch {
+    return 0;
+  }
+  let extracted = 0;
+  for (const zipName of zips) {
+    const bytes = new Uint8Array(await readFile(path.join(dir, zipName)));
+    let entries: Record<string, Uint8Array>;
+    try {
+      entries = unzipSync(bytes);
+    } catch (err) {
+      console.warn(`Skipping bad zip ${zipName}: ${err}`);
+      continue;
+    }
+    for (const [entryName, data] of Object.entries(entries)) {
+      if (isUnsafeZipPath(entryName)) {
+        console.warn(`Refusing unsafe zip path: ${entryName}`);
+        continue;
+      }
+      const base = path.basename(entryName.replace(/\\/g, "/"));
+      if (!DOCX_BASENAME.test(base)) continue;
+      if (!data?.length) continue;
+      const dest = path.join(dir, base);
+      // Idempotent overwrite with same name
+      await writeFile(dest, data);
+      extracted += 1;
+      console.log(`Extracted ${base} ← ${zipName}`);
+    }
+  }
+  return extracted;
+}
+
+async function discoverDocxFiles(dir: string): Promise<Map<number, string>> {
+  const map = new Map<number, string>();
+  const walk = async (d: string) => {
+    let entries: string[] = [];
+    try {
+      entries = await readdir(d);
+    } catch {
+      return;
+    }
+    for (const name of entries) {
+      const full = path.join(d, name);
+      // Skip nested PDF folder; only look for our docx names
+      if (name === "PDF OBS Indonesia") continue;
+      const m = DOCX_BASENAME.exec(name);
+      if (m) {
+        map.set(Number.parseInt(m[1]!, 10), full);
+        continue;
+      }
+      // One level of subfolders (post-Drive unzip layout)
+      try {
+        const nested = await readdir(full);
+        for (const n of nested) {
+          const nm = DOCX_BASENAME.exec(n);
+          if (nm) map.set(Number.parseInt(nm[1]!, 10), path.join(full, n));
+        }
+      } catch {
+        /* file */
+      }
+    }
+  };
+  await walk(dir);
+  return map;
+}
+
+async function fetchDcsStory(
+  storyNum: number,
+  offline: boolean,
+): Promise<string | null> {
+  if (offline && storyNum === 1) {
+    try {
+      return await readFile(FIXTURE_STORY1, "utf8");
+    } catch {
+      return null;
+    }
+  }
+  const url = `https://git.door43.org/unfoldingWord/en_obs_tf/raw/branch/master/obs_story_${storyNum}.md`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      if (storyNum === 1) {
+        try {
+          return await readFile(FIXTURE_STORY1, "utf8");
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    }
+    return await res.text();
+  } catch {
+    if (storyNum === 1) {
+      try {
+        return await readFile(FIXTURE_STORY1, "utf8");
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+function skeletonFlags(storyMarkdown: string) {
+  return {
+    hasBiblicalInterpretation:
+      /^## (?:Biblical Interpretation|Penafsiran Alkitab|Interpretasi Alkitab|2\b)/m.test(
+        storyMarkdown,
+      ),
+    hasTheologicalDialogue:
+      /^## (?:Theological Dialogue|Dialog Teologis|Percakapan Teologis|3\b)/m.test(
+        storyMarkdown,
+      ),
+    hasPersonalReflection:
+      /^## (?:Personal Reflection|Refleksi Pribadi|4\b)/m.test(storyMarkdown),
+    hasCommunityStudyInline:
+      /^#{1,2}\s+(?:Studi Komunitas|Community Study)/m.test(storyMarkdown),
+    hasMovement2Tx: storyMarkdown.includes("![[movement_2_drafting]]"),
+    hasMovement3Tx: storyMarkdown.includes("![[movement_3_checking]]"),
+    hasMovement4Tx: storyMarkdown.includes("![[movement_4]]"),
+    hasMovement5Tx: storyMarkdown.includes("![[movement_5]]"),
+    hasConclusionTx: storyMarkdown.includes("![[conclusion]]"),
+  };
+}
+
+type SharedTxCandidate = { storyNum: number; content: string };
+
+function pickBestSharedVariant(variants: string[]): string {
+  const groups = new Map<string, string[]>();
+  for (const v of variants) {
+    const norm = v.replace(/\r\n/g, "\n");
+    const list = groups.get(norm) ?? [];
+    list.push(norm);
+    groups.set(norm, list);
+  }
+  let best: string | null = null;
+  let bestCount = -1;
+  let bestLen = -1;
+  for (const [text, list] of groups) {
+    if (
+      list.length > bestCount ||
+      (list.length === bestCount && text.length > bestLen)
+    ) {
+      best = text;
+      bestCount = list.length;
+      bestLen = text.length;
+    }
+  }
+  return best ?? variants[0]!;
+}
+
+function normalizeTxWords(text: string): string[] {
+  return text
+    .replace(/\r\n/g, "\n")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+}
+
+function diceSimilarity(a: string, b: string): number {
+  const ta = normalizeTxWords(a);
+  const tb = normalizeTxWords(b);
+  if (!ta.length && !tb.length) return 1;
+  const count = (arr: string[]) => {
+    const m = new Map<string, number>();
+    for (const w of arr) m.set(w, (m.get(w) || 0) + 1);
+    return m;
+  };
+  const A = count(ta);
+  const B = count(tb);
+  let inter = 0;
+  for (const [w, n] of A) {
+    if (B.has(w)) inter += Math.min(n, B.get(w)!);
+  }
+  return (2 * inter) / (ta.length + tb.length);
+}
+
+function headingList(md: string): string[] {
+  return [...md.matchAll(/^#{1,9}\s+.+$/gm)].map((m) => m[0]!);
+}
+
+function frameIdsFromStory(md: string): string[] {
+  return [...md.matchAll(/^#{6,9}\s+(\d{2}-\d{2})\s*$/gm)].map((m) => m[1]!);
+}
+
+function contiguousFrames(ids: string[]): boolean {
+  if (!ids.length) return false;
+  const nums = ids.map((id) => Number.parseInt(id.slice(3), 10));
+  for (let i = 0; i < nums.length; i++) {
+    if (nums[i] !== i + 1) return false;
+  }
+  return true;
+}
+
+function softMetrics(storyMarkdown: string, storyNum: number) {
+  const converted = parseObsTfStoryMarkdown(storyMarkdown);
+  const convProfile = buildDcsStructureProfile(storyMarkdown);
+  const translationTerms = countTranslationTerms(storyMarkdown);
+  return {
+    frameCount: convProfile.frameCount,
+    observationFrameCount: convProfile.observationFrameIds.length,
+    translationFrameCount: convProfile.translationFrameIds.length,
+    discourseCount: convProfile.discourseCount,
+    theologicalCount: convProfile.theologicalCount,
+    journalCount: convProfile.journalCount,
+    hasInlineCommunityStudy: Boolean(converted.inlineCommunityStudy),
+    translationTermTotal: translationTerms.total,
+    skeleton: skeletonFlags(storyMarkdown),
+    storyNum,
+  };
+}
+
+async function main() {
+  const offline = process.argv.includes("--offline");
+  const noUnzip = process.argv.includes("--no-unzip");
+  const storyFilter = argValue("--story");
+  const map = loadStructureMap(LANG);
+
+  await mkdir(IN_DIR, { recursive: true });
+  if (!noUnzip) {
+    const n = await unzipIncomingDocx(IN_DIR);
+    if (n) console.log(`Unzipped ${n} docx entr(y/ies)`);
+  }
+
+  const docxByNum = await discoverDocxFiles(IN_DIR);
+  if (!docxByNum.size) {
+    console.error(
+      "No OBS N (Indonesia).docx (and no usable zip) in data/incoming-docx/. " +
+        "Place the Drive zip or the .docx files there and re-run.",
+    );
+    process.exit(1);
+  }
+
+  const storyNums = [...docxByNum.keys()]
+    .sort((a, b) => a - b)
+    .filter((n) => !storyFilter || n === Number.parseInt(storyFilter, 10));
+
+  const missingNums = [];
+  for (let i = 1; i <= 50; i++) {
+    if (!docxByNum.has(i)) missingNums.push(i);
+  }
+  if (missingNums.length) {
+    console.warn(
+      `Missing docx for stories: ${missingNums.join(", ")} (${docxByNum.size} of 50 present)`,
+    );
+  }
+
+  await mkdir(TRANS_DIR, { recursive: true });
+
+  const bundle = {
+    language: LANG,
+    stories: {} as Record<string, string>,
+    transclusions: {} as Record<string, string>,
+  };
+
+  if (storyFilter) {
+    try {
+      const prev = JSON.parse(
+        await readFile(BUNDLE_PATH, "utf8"),
+      ) as typeof bundle;
+      Object.assign(bundle.stories, prev.stories ?? {});
+      Object.assign(bundle.transclusions, prev.transclusions ?? {});
+    } catch {
+      /* fresh */
+    }
+  }
+
+  const report: {
+    language: string;
+    generatedAt: string;
+    source: string;
+    stories: Array<Record<string, unknown>>;
+    missingDocx: number[];
+  } = {
+    language: LANG,
+    generatedAt: new Date().toISOString(),
+    source: "docx",
+    stories: [],
+    missingDocx: missingNums,
+  };
+
+  const compareReport: {
+    generatedAt: string;
+    note: string;
+    stories: Array<Record<string, unknown>>;
+  } = {
+    generatedAt: new Date().toISOString(),
+    note: "Per-story heading diffs and frame counts: docx vs prior PDF-derived bundle (stories 1–16).",
+    stories: [],
+  };
+
+  let priorBundle: typeof bundle | null = null;
+  try {
+    priorBundle = JSON.parse(await readFile(BUNDLE_PATH, "utf8")) as typeof bundle;
+  } catch {
+    priorBundle = null;
+  }
+
+  /** Preserve PDF heading baseline across re-runs once docx overwrites the bundle. */
+  type PriorCompare = {
+    stories?: Array<{
+      story: number;
+      pdfHeadings?: string[];
+      pdfFrameCount?: number;
+    }>;
+  };
+  let priorCompare: PriorCompare | null = null;
+  try {
+    priorCompare = JSON.parse(await readFile(COMPARE_PATH, "utf8")) as PriorCompare;
+  } catch {
+    priorCompare = null;
+  }
+
+  const sharedTxCandidates: Record<string, SharedTxCandidate[]> = {};
+  const qualityFlags: Array<Record<string, unknown>> = [];
+
+  for (const storyNum of storyNums) {
+    const docxPath = docxByNum.get(storyNum)!;
+    const bytes = new Uint8Array(await readFile(docxPath));
+    const dcsMd = await fetchDcsStory(storyNum, offline);
+    const converted = convertDocxToObsTfMd({
+      language: LANG,
+      storyNum,
+      docxBytes: bytes,
+      dcsReferenceMd: dcsMd ?? undefined,
+      structureMap: map,
+    });
+    let storyMarkdown = converted.storyMarkdown;
+    const transclusions = converted.transclusions;
+
+    await writeFile(
+      path.join(OUT_DIR, `obs_story_${storyNum}.md`),
+      storyMarkdown,
+      "utf8",
+    );
+    for (const [file, content] of Object.entries(transclusions)) {
+      if (SHARED_TX.has(file)) {
+        (sharedTxCandidates[file] ??= []).push({ storyNum, content });
+        continue;
+      }
+      await writeFile(path.join(TRANS_DIR, file), content, "utf8");
+      bundle.transclusions[file] = content;
+    }
+    bundle.stories[String(storyNum)] = storyMarkdown;
+
+    const frames = frameIdsFromStory(storyMarkdown);
+    // Frame coverage from #### markers. Do not use /## / lookahead — it matches ####.
+    const obsStart =
+      /^###\s+Pertanyaan[- ]*pertanyaan\s+(?:Observasi|Pengamatan|Observation).*$/im.exec(
+        storyMarkdown,
+      );
+    const trStart =
+      /^###\s+Pertanyaan[- ]*pertanyaan\s+(?:Penerjemahan|Terjemahan|Translation).*$/im.exec(
+        storyMarkdown,
+      );
+    const dialogueStart =
+      /^##\s+(?:Dialog|Percakapan|Theological)\b.*$/im.exec(storyMarkdown);
+    const obsFrom = obsStart?.index ?? -1;
+    const obsTo =
+      trStart?.index ?? dialogueStart?.index ?? storyMarkdown.length;
+    const trFrom = trStart?.index ?? -1;
+    const trTo = dialogueStart?.index ?? storyMarkdown.length;
+    const obsBlock =
+      obsFrom >= 0 ? storyMarkdown.slice(obsFrom, Math.max(obsFrom, obsTo)) : "";
+    const trBlock =
+      trFrom >= 0 ? storyMarkdown.slice(trFrom, Math.max(trFrom, trTo)) : "";
+    const obsIds = [
+      ...obsBlock.matchAll(/^####\s+(\d{2}-\d{2})\s*$/gm),
+    ].map((m) => m[1]!);
+    const trIds = [
+      ...trBlock.matchAll(/^####\s+(\d{2}-\d{2})\s*$/gm),
+    ].map((m) => m[1]!);
+    const missingObs = frames.filter((id) => !obsIds.includes(id));
+    const missingTr = frames.filter((id) => !trIds.includes(id));
+    const sectionIdsPresent = map.sections
+      .filter((s) =>
+        converted.missingHeadings.every((m) => m.key !== s.key),
+      )
+      .map((s) => s.id);
+    const majors = ["0", "1", "2", "3", "4", "5", "6", "7"];
+    const missingMajors = majors.filter(
+      (id) =>
+        converted.missingHeadings.some((m) => m.id === id) ||
+        !sectionIdsPresent.includes(id),
+    );
+
+    const flags: Record<string, unknown> = {};
+    if (!contiguousFrames(frames)) flags.nonContiguousFrames = frames;
+    if (missingObs.length) flags.observationMissingFrames = missingObs;
+    if (missingTr.length) flags.translationMissingFrames = missingTr;
+    if (missingMajors.length) flags.missingMajorSections = missingMajors;
+    if (converted.missingHeadings.length) {
+      flags.missingHeadings = converted.missingHeadings;
+    }
+    if (Object.keys(flags).length) {
+      qualityFlags.push({ story: storyNum, ...flags });
+    }
+
+    const metrics = softMetrics(storyMarkdown, storyNum);
+    report.stories.push({
+      story: storyNum,
+      ok: converted.missingHeadings.length === 0 && contiguousFrames(frames),
+      inputSource: "docx",
+      softMetrics: metrics,
+      missingHeadings: converted.missingHeadings,
+      quality: flags,
+    });
+    console.log(
+      `Converted story ${storyNum} ← docx → obs_story_${storyNum}.md (${storyMarkdown.length} chars, ${frames.length} frames)`,
+    );
+
+    // Compare against prior PDF-derived markdown for stories 1–16
+    if (storyNum <= 16) {
+      const saved = priorCompare?.stories?.find((s) => s.story === storyNum);
+      const pdfMd = priorBundle?.stories?.[String(storyNum)];
+      const pdfHeads =
+        saved?.pdfHeadings ?? (pdfMd ? headingList(pdfMd) : null);
+      const pdfFrameCount =
+        saved?.pdfFrameCount ??
+        (pdfMd ? frameIdsFromStory(pdfMd).length : null);
+      if (pdfHeads) {
+        const docxHeads = headingList(storyMarkdown);
+        const headingDiffs: string[] = [];
+        const max = Math.max(pdfHeads.length, docxHeads.length);
+        for (let i = 0; i < max; i++) {
+          if (pdfHeads[i] !== docxHeads[i]) {
+            headingDiffs.push(
+              `${pdfHeads[i] ?? "(missing)"}↔${docxHeads[i] ?? "(missing)"}`,
+            );
+          }
+        }
+        const pdfCount = pdfFrameCount ?? pdfHeads.filter((h) =>
+          /^#{6,9}\s+\d{2}-\d{2}/.test(h),
+        ).length;
+        compareReport.stories.push({
+          story: storyNum,
+          pdfFrameCount: pdfCount,
+          docxFrameCount: frames.length,
+          frameCountMatch: pdfCount === frames.length,
+          pdfHeadings: pdfHeads,
+          docxHeadings: docxHeads,
+          headingDiffs,
+          allowedHeadingDiffs: headingDiffs,
+          note:
+            headingDiffs.length || pdfCount !== frames.length
+              ? "Docx is the newer source; diffs recorded as allowed unless a bug."
+              : "Exact heading + frame-count match",
+        });
+      }
+    }
+  }
+
+  // Drop stale per-story TX
+  try {
+    const tFiles = await readdir(TRANS_DIR);
+    for (const f of tFiles) {
+      if (!f.endsWith(".md")) continue;
+      if (SHARED_TX.has(f)) continue;
+      if (
+        f.startsWith("community_study_") ||
+        /^(movement_2_drafting|movement_3_checking|movement_4|movement_5|conclusion)_story_\d+\.md$/.test(
+          f,
+        )
+      ) {
+        await unlink(path.join(TRANS_DIR, f));
+      }
+    }
+  } catch {
+    /* none */
+  }
+
+  let inlineCount = 0;
+  for (const [file, variants] of Object.entries(sharedTxCandidates)) {
+    const best = pickBestSharedVariant(variants.map((v) => v.content));
+    await writeFile(path.join(TRANS_DIR, file), best, "utf8");
+    bundle.transclusions[file] = best;
+    const base = file.replace(/\.md$/i, "");
+    console.log(
+      `Shared TX ${file}: picked among ${variants.length} story variants (${best.length} chars)`,
+    );
+    for (const { storyNum, content } of variants) {
+      const sim = diceSimilarity(content, best);
+      if (sim >= SHARED_TX_OVERRIDE_THRESHOLD) continue;
+      const storyPath = path.join(OUT_DIR, `obs_story_${storyNum}.md`);
+      let md = await readFile(storyPath, "utf8");
+      const from = `![[${base}]]`;
+      if (!md.includes(from)) continue;
+      const inlineBody = content.replace(/\r\n/g, "\n").trim() + "\n";
+      md = md.split(from).join(inlineBody.trimEnd());
+      await writeFile(storyPath, md, "utf8");
+      bundle.stories[String(storyNum)] = md;
+      inlineCount += 1;
+      console.log(
+        `  inline ${base} into obs_story_${storyNum}.md (Dice ${(sim * 100).toFixed(1)}%)`,
+      );
+    }
+  }
+  if (inlineCount) {
+    console.log(
+      `Inlined ${inlineCount} divergent shared-section variant(s) into stories`,
+    );
+  }
+
+  // Refresh bundle from disk
+  const mdFiles = await readdir(OUT_DIR);
+  for (const f of mdFiles) {
+    const m = /^obs_story_(\d+)\.md$/.exec(f);
+    if (!m) continue;
+    bundle.stories[m[1]!] = await readFile(path.join(OUT_DIR, f), "utf8");
+  }
+  try {
+    const tFiles = await readdir(TRANS_DIR);
+    bundle.transclusions = {};
+    for (const f of tFiles) {
+      if (!f.endsWith(".md")) continue;
+      bundle.transclusions[f] = await readFile(path.join(TRANS_DIR, f), "utf8");
+    }
+  } catch {
+    /* none */
+  }
+
+  await writeFile(BUNDLE_PATH, JSON.stringify(bundle) + "\n", "utf8");
+  console.log(`Wrote ${BUNDLE_PATH}`);
+  await writeFile(REPORT_PATH, JSON.stringify(report, null, 2) + "\n", "utf8");
+  console.log(`Wrote ${REPORT_PATH}`);
+  await writeFile(
+    COMPARE_PATH,
+    JSON.stringify({ ...compareReport, qualityFlags }, null, 2) + "\n",
+    "utf8",
+  );
+  console.log(`Wrote ${COMPARE_PATH}`);
+
+  if (qualityFlags.length) {
+    console.warn(
+      `${qualityFlags.length} story(ies) with quality flags (see compare/structure report)`,
+    );
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

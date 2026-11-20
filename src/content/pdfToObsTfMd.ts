@@ -24,6 +24,12 @@ export interface ConvertPdfOptions {
   /** Optional DCS en_obs_tf markdown for frame/image hints */
   dcsReferenceMd?: string;
   structureMap?: StructureMap;
+  /**
+   * Strip bare / trailing page numbers (PDF noise). Default true.
+   * Docx input has no page-number artifacts; leave false so trailing
+   * digits in headings/body (e.g. "Aktivitas 4", "Kejadian 1") survive.
+   */
+  scrubPageNumbers?: boolean;
 }
 
 export interface ConvertPdfResult {
@@ -815,9 +821,9 @@ export function convertPdfTextToObsTfMd(
   const fb = fallbacksFor(language);
   const map = options.structureMap ?? loadStructureMap(language);
   const { cues, sections } = map;
-  const text = scrubBarePageNumbers(
-    stripYamlFrontmatter(options.pdfText).replace(/\r\n/g, "\n"),
-  );
+  const raw = stripYamlFrontmatter(options.pdfText).replace(/\r\n/g, "\n");
+  const text =
+    options.scrubPageNumbers === false ? raw : scrubBarePageNumbers(raw);
   // Section ids → English slots; text after each id = Indonesian title
   const located = locateStructureSections(text, sections);
   const storyNum = options.storyNum;
