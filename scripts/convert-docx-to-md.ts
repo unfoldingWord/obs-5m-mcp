@@ -35,6 +35,10 @@ const TRANS_DIR = path.join(OUT_DIR, "transclusions");
 const BUNDLE_PATH = path.join(OUT_DIR, "bundle.json");
 const REPORT_PATH = path.join(OUT_DIR, "structure-report.json");
 const COMPARE_PATH = path.join(OUT_DIR, "docx-compare-report.json");
+const ALLOWED_DIFFS_PATH = path.join(
+  OUT_DIR,
+  "docx-allowed-heading-diffs.json",
+);
 const FIXTURE_STORY1 = path.join(
   ROOT,
   "tests",
@@ -359,6 +363,7 @@ async function main() {
     generatedAt: string;
     note: string;
     stories: Array<Record<string, unknown>>;
+    qualityFlags?: Array<Record<string, unknown>>;
   } = {
     generatedAt: new Date().toISOString(),
     note: "Per-story heading diffs and frame counts: docx vs prior PDF-derived bundle (stories 1–16).",
@@ -379,12 +384,45 @@ async function main() {
       pdfHeadings?: string[];
       pdfFrameCount?: number;
     }>;
+    qualityFlags?: Array<Record<string, unknown>>;
   };
   let priorCompare: PriorCompare | null = null;
   try {
     priorCompare = JSON.parse(await readFile(COMPARE_PATH, "utf8")) as PriorCompare;
   } catch {
     priorCompare = null;
+  }
+
+  // --story=N must merge into prior reports, not wipe the other 49 stories.
+  if (storyFilter && priorCompare?.stories?.length) {
+    compareReport.stories = priorCompare.stories.map((s) => ({ ...s }));
+  }
+  type PriorStructure = {
+    stories?: Array<Record<string, unknown>>;
+  };
+  let priorReport: PriorStructure | null = null;
+  if (storyFilter) {
+    try {
+      priorReport = JSON.parse(
+        await readFile(REPORT_PATH, "utf8"),
+      ) as PriorStructure;
+      if (priorReport.stories?.length) {
+        report.stories = priorReport.stories.map((s) => ({ ...s }));
+      }
+    } catch {
+      priorReport = null;
+    }
+  }
+
+  /** Reviewed allowlist — never copied from the live headingDiffs of this run. */
+  let allowedByStory: Record<string, string[]> = {};
+  try {
+    const allowFile = JSON.parse(
+      await readFile(ALLOWED_DIFFS_PATH, "utf8"),
+    ) as { stories?: Record<string, string[]> };
+    allowedByStory = allowFile.stories ?? {};
+  } catch {
+    allowedByStory = {};
   }
 
   const sharedTxCandidates: Record<string, SharedTxCandidate[]> = {};
@@ -473,14 +511,21 @@ async function main() {
     }
 
     const metrics = softMetrics(storyMarkdown, storyNum);
-    report.stories.push({
+    const storyRow = {
       story: storyNum,
       ok: converted.missingHeadings.length === 0 && contiguousFrames(frames),
       inputSource: "docx",
       softMetrics: metrics,
       missingHeadings: converted.missingHeadings,
       quality: flags,
-    });
+    };
+    if (storyFilter) {
+      const idx = report.stories.findIndex((s) => s.story === storyNum);
+      if (idx >= 0) report.stories[idx] = storyRow;
+      else report.stories.push(storyRow);
+    } else {
+      report.stories.push(storyRow);
+    }
     console.log(
       `Converted story ${storyNum} ← docx → obs_story_${storyNum}.md (${storyMarkdown.length} chars, ${frames.length} frames)`,
     );
@@ -508,7 +553,8 @@ async function main() {
         const pdfCount = pdfFrameCount ?? pdfHeads.filter((h) =>
           /^#{6,9}\s+\d{2}-\d{2}/.test(h),
         ).length;
-        compareReport.stories.push({
+        const allowedHeadingDiffs = allowedByStory[String(storyNum)] ?? [];
+        const compareRow = {
           story: storyNum,
           pdfFrameCount: pdfCount,
           docxFrameCount: frames.length,
@@ -516,12 +562,21 @@ async function main() {
           pdfHeadings: pdfHeads,
           docxHeadings: docxHeads,
           headingDiffs,
-          allowedHeadingDiffs: headingDiffs,
+          allowedHeadingDiffs,
           note:
             headingDiffs.length || pdfCount !== frames.length
-              ? "Docx is the newer source; diffs recorded as allowed unless a bug."
+              ? "Docx is the newer source; live diffs vs fixed allowlist (docx-allowed-heading-diffs.json)."
               : "Exact heading + frame-count match",
-        });
+        };
+        if (storyFilter) {
+          const idx = compareReport.stories.findIndex(
+            (s) => s.story === storyNum,
+          );
+          if (idx >= 0) compareReport.stories[idx] = compareRow;
+          else compareReport.stories.push(compareRow);
+        } else {
+          compareReport.stories.push(compareRow);
+        }
       }
     }
   }
@@ -595,20 +650,33 @@ async function main() {
     /* none */
   }
 
+  // Merge quality flags when converting a single story
+  let mergedQualityFlags = qualityFlags;
+  if (storyFilter && priorCompare?.qualityFlags?.length) {
+    const n = Number.parseInt(storyFilter, 10);
+    mergedQualityFlags = [
+      ...priorCompare.qualityFlags.filter((f) => f.story !== n),
+      ...qualityFlags,
+    ].sort(
+      (a, b) => Number(a.story ?? 0) - Number(b.story ?? 0),
+    );
+  }
+
   await writeFile(BUNDLE_PATH, JSON.stringify(bundle) + "\n", "utf8");
   console.log(`Wrote ${BUNDLE_PATH}`);
   await writeFile(REPORT_PATH, JSON.stringify(report, null, 2) + "\n", "utf8");
   console.log(`Wrote ${REPORT_PATH}`);
   await writeFile(
     COMPARE_PATH,
-    JSON.stringify({ ...compareReport, qualityFlags }, null, 2) + "\n",
+    JSON.stringify({ ...compareReport, qualityFlags: mergedQualityFlags }, null, 2) +
+      "\n",
     "utf8",
   );
   console.log(`Wrote ${COMPARE_PATH}`);
 
-  if (qualityFlags.length) {
+  if (mergedQualityFlags.length) {
     console.warn(
-      `${qualityFlags.length} story(ies) with quality flags (see compare/structure report)`,
+      `${mergedQualityFlags.length} story(ies) with quality flags (see compare/structure report)`,
     );
   }
 }

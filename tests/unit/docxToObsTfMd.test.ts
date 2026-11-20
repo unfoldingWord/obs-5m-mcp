@@ -21,30 +21,39 @@ function p(text: string, style?: string): string {
   return `<w:p>${pPr}<w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
 }
 
-/** Build a tiny .docx (ZIP of OOXML) for unit tests — never commit real Drive files. */
-export function buildTestDocx(
-  paragraphs: Array<{ text: string; style?: string }>,
-): Uint8Array {
-  const body = paragraphs.map((x) => p(x.text, x.style)).join("");
-  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:body>${body}</w:body>
-</w:document>`;
-  const contentTypes = `<?xml version="1.0" encoding="UTF-8"?>
+const DOCX_CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
 </Types>`;
-  const rels = `<?xml version="1.0" encoding="UTF-8"?>
+const DOCX_RELS = `<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>`;
+
+/** Build a tiny .docx from raw paragraph XML fragments. */
+export function buildTestDocxFromParagraphXml(
+  paragraphXmlParts: string[],
+): Uint8Array {
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>${paragraphXmlParts.join("")}</w:body>
+</w:document>`;
   return zipSync({
-    "[Content_Types].xml": new TextEncoder().encode(contentTypes),
-    "_rels/.rels": new TextEncoder().encode(rels),
+    "[Content_Types].xml": new TextEncoder().encode(DOCX_CONTENT_TYPES),
+    "_rels/.rels": new TextEncoder().encode(DOCX_RELS),
     "word/document.xml": new TextEncoder().encode(documentXml),
   });
+}
+
+/** Build a tiny .docx (ZIP of OOXML) for unit tests — never commit real Drive files. */
+export function buildTestDocx(
+  paragraphs: Array<{ text: string; style?: string }>,
+): Uint8Array {
+  return buildTestDocxFromParagraphXml(
+    paragraphs.map((x) => p(x.text, x.style)),
+  );
 }
 
 function sampleStoryDocx(opts?: {
@@ -221,6 +230,141 @@ describe("docxToObsTfMd", () => {
     expect(result.missingHeadings.some((h) => h.key === "keyIdea")).toBe(true);
   });
 
+  it("emits Heading-styled verse paragraphs as plain text, not H1", () => {
+    // Finding 1: Word marks a creedal/activity verse as Heading1 ("1 Selanjutnya…").
+    const docx = buildTestDocxFromParagraphXml([
+      p("Cerita Alkitab Terbuka", "Title"),
+      p("Judul Uji", "Subtitle"),
+      p("0 Pengantar", "Heading2"),
+      p("0.1 Pokok Pikiran Utama", "Heading3"),
+      p("Ide."),
+      p("0.2 Ayat Pengakuan Iman", "Heading3"),
+      p("Ayat."),
+      p("0.3 Rangkuman Metanarasi", "Heading3"),
+      p("Meta."),
+      p("0.4 Cerita Alkitab Terbuka: Judul Uji", "Heading3"),
+      p("02-01"),
+      p("Bingkai."),
+      `<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t xml:space="preserve">1 Selanjutnya, saudara-saudara, berdoalah untuk kami. 2 Tesalonika 3:1-2</w:t></w:r></w:p>`,
+      p("1 Studi Komunitas: Kegiatan Bersama", "Heading2"),
+      p("1.1 Aktivitas Satu", "Heading3"),
+      p("Isi."),
+      p("2 Penafsiran Alkitabiah: Mengamati Detail Cerita", "Heading2"),
+      p("2.1 Pertanyaan-Pertanyaan Observasi", "Heading3"),
+      p("02-01", "Heading4"),
+      p("Apa?"),
+      p("Itu."),
+      p("2.2 Pertanyaan-Pertanyaan Penerjemahan", "Heading3"),
+      p("02-01", "Heading4"),
+      p("Allah. Istilah Allah. Bagaimana Anda mengartikan Allah?"),
+      p("3 Dialog Teologis: Membahas Makna", "Heading2"),
+      p("3.1 Pertanyaan-pertanyaan Diskursus", "Heading3"),
+      p("Bagaimana? (02-01)"),
+      p("Jawaban. (02-01)"),
+      p("3.2 Pertanyaan-pertanyaan Teologis", "Heading3"),
+      p("1. Apa?"),
+      p("3.3 Naskah Awal Terjemahan", "Heading3"),
+      p("Draft."),
+      p("4 Refleksi Pribadi: Mengikuti", "Heading2"),
+      p("4.1 Refleksi Jurnal", "Heading3"),
+      p("1. Bagaimana?"),
+      p("4.2 Pemeriksaan Tim", "Heading3"),
+      p("Check."),
+      p("5 Praktik Pelayanan: Melayani", "Heading2"),
+      p("Ministry."),
+      p("6 Penjangkauan Misi: Berbagi", "Heading2"),
+      p("Mission."),
+      p("7 Kesimpulan", "Heading2"),
+      p("Done."),
+    ]);
+    const plain = extractDocxPlainText(docx);
+    expect(plain).toMatch(
+      /^1 Selanjutnya, saudara-saudara, berdoalah untuk kami\. 2 Tesalonika 3:1-2$/m,
+    );
+    expect(plain).not.toMatch(/^#\s*1 Selanjutnya/m);
+    const { storyMarkdown } = convertDocxToObsTfMd({
+      language: "id",
+      storyNum: 2,
+      docxBytes: docx,
+    });
+    expect(storyMarkdown).toMatch(/^# Studi Komunitas:/m);
+    expect(storyMarkdown).not.toMatch(/^# Selanjutnya/m);
+  });
+
+  it("keeps a space when w:tab separates a bare frame id from following text", () => {
+    // Finding 2: real files glue "19-02" + question when <w:tab/> / <w:br/> are dropped.
+    const docx = buildTestDocxFromParagraphXml([
+      p("Cerita Alkitab Terbuka", "Title"),
+      p("Judul Uji", "Subtitle"),
+      p("0 Pengantar", "Heading2"),
+      p("0.1 Pokok Pikiran Utama", "Heading3"),
+      p("Ide."),
+      p("0.2 Ayat Pengakuan Iman", "Heading3"),
+      p("Ayat."),
+      p("0.3 Rangkuman Metanarasi", "Heading3"),
+      p("Meta."),
+      p("0.4 Cerita Alkitab Terbuka: Judul Uji", "Heading3"),
+      p("02-01"),
+      p("Bingkai satu."),
+      p("02-02"),
+      p("Bingkai dua."),
+      p("1 Studi Komunitas: Kegiatan", "Heading2"),
+      p("1.1 Aktivitas", "Heading3"),
+      p("Isi."),
+      p("2 Penafsiran Alkitabiah: Mengamati Detail Cerita", "Heading2"),
+      p("2.1 Pertanyaan-Pertanyaan Observasi", "Heading3"),
+      `<w:p><w:r><w:t xml:space="preserve">02-02</w:t><w:tab/><w:t xml:space="preserve">Siapakah nabi pada masa pemerintahan raja Ahab?</w:t></w:r></w:p>`,
+      p("Elia adalah seorang nabi."),
+      p("2.2 Pertanyaan-Pertanyaan Penerjemahan", "Heading3"),
+      p("02-01", "Heading4"),
+      p("Allah. Istilah Allah. Bagaimana Anda mengartikan Allah?"),
+      p("02-02", "Heading4"),
+      p("Nabi. Istilah nabi. Bagaimana Anda mengartikan nabi?"),
+      p("3 Dialog Teologis: Membahas Makna", "Heading2"),
+      p("3.1 Pertanyaan-pertanyaan Diskursus", "Heading3"),
+      p("Bagaimana? (02-01)"),
+      p("Jawaban. (02-01)"),
+      p("3.2 Pertanyaan-pertanyaan Teologis", "Heading3"),
+      p("1. Apa?"),
+      p("3.3 Naskah Awal Terjemahan", "Heading3"),
+      p("Draft."),
+      p("4 Refleksi Pribadi: Mengikuti", "Heading2"),
+      p("4.1 Refleksi Jurnal", "Heading3"),
+      p("1. Bagaimana?"),
+      p("4.2 Pemeriksaan Tim", "Heading3"),
+      p("Check."),
+      p("5 Praktik Pelayanan: Melayani", "Heading2"),
+      p("Ministry."),
+      p("6 Penjangkauan Misi: Berbagi", "Heading2"),
+      p("Mission."),
+      p("7 Kesimpulan", "Heading2"),
+      p("Done."),
+    ]);
+    const plain = extractDocxPlainText(docx);
+    expect(plain).toMatch(/^02-02$/m);
+    expect(plain).toContain("Siapakah nabi pada masa pemerintahan raja Ahab?");
+    expect(plain).not.toContain("02-02Siapakah");
+    const { storyMarkdown } = convertDocxToObsTfMd({
+      language: "id",
+      storyNum: 2,
+      docxBytes: docx,
+    });
+    expect(storyMarkdown).toMatch(/^#### 02-02\s*$/m);
+    expect(storyMarkdown).not.toContain("02-02Siapakah");
+  });
+
+  it("does not treat w:b w:val=\"0\" as bold for unnumbered section promotion", () => {
+    // Finding 3: lazy pPr match walked into runs; val="0" counted as bold.
+    const docx = buildTestDocxFromParagraphXml([
+      p("Cerita Alkitab Terbuka", "Title"),
+      `<w:p><w:pPr><w:b w:val="0"/></w:pPr><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>Kesimpulan</w:t></w:r></w:p>`,
+      `<w:p><w:r><w:t>Ini bukan heading, hanya teks dengan bold apagado.</w:t></w:r></w:p>`,
+    ]);
+    const plain = extractDocxPlainText(docx);
+    expect(plain).toMatch(/^Kesimpulan$/m);
+    expect(plain).not.toMatch(/^#+\s+.*Kesimpulan/m);
+  });
+
   it("promotes bold unnumbered section titles when Heading styles are missing", () => {
     // Minimal OOXML with bold (no HeadingN) — mirrors stories 7 / 45–50
     const documentXml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -298,13 +442,17 @@ describe("docxToObsTfMd", () => {
   const describeIncoming = incoming.length ? describe : describe.skip;
 
   describeIncoming("docx vs existing PDF-derived stories (needs incoming-docx)", () => {
-    it("headings for stories 1–16 match PDF output except compare-report exceptions", () => {
+    it("headings for stories 1–16 match PDF output except fixed allowlist", () => {
       const bundlePath = path.join(root, "data/obs-tf-md/id/bundle.json");
       const comparePath = path.join(
         root,
         "data/obs-tf-md/id/docx-compare-report.json",
       );
-      if (!existsSync(bundlePath)) return;
+      const allowPath = path.join(
+        root,
+        "data/obs-tf-md/id/docx-allowed-heading-diffs.json",
+      );
+      if (!existsSync(bundlePath) || !existsSync(allowPath)) return;
       const bundle = JSON.parse(readFileSync(bundlePath, "utf8")) as {
         stories: Record<string, string>;
       };
@@ -313,11 +461,12 @@ describe("docxToObsTfMd", () => {
             stories?: Array<{
               story: number;
               pdfHeadings?: string[];
-              headingDiffs?: string[];
-              allowedHeadingDiffs?: string[];
             }>;
           })
         : { stories: [] };
+      const allowFile = JSON.parse(readFileSync(allowPath, "utf8")) as {
+        stories: Record<string, string[]>;
+      };
 
       const byNum = new Map(
         incoming.map((f) => {
@@ -345,10 +494,8 @@ describe("docxToObsTfMd", () => {
           docxBytes: new Uint8Array(readFileSync(docxPath)),
         });
         const docxHeads = headingList(storyMarkdown);
-        const allowed = new Set([
-          ...(row?.headingDiffs ?? []),
-          ...(row?.allowedHeadingDiffs ?? []),
-        ]);
+        // Fixed reviewed allowlist only — never the live headingDiffs list.
+        const allowed = new Set(allowFile.stories[String(n)] ?? []);
         const unexplained: string[] = [];
         const max = Math.max(pdfHeads.length, docxHeads.length);
         for (let i = 0; i < max; i++) {

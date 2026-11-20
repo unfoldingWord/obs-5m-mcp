@@ -1,6 +1,6 @@
 {
   "language": "id",
-  "generatedAt": "2026-11-20T19:58:45.010Z",
+  "generatedAt": "2026-11-20T20:10:03.845Z",
   "source": "docx",
   "stories": [
     {
@@ -545,7 +545,7 @@
       "inputSource": "docx",
       "softMetrics": {
         "frameCount": 18,
-        "observationFrameCount": 17,
+        "observationFrameCount": 18,
         "translationFrameCount": 18,
         "discourseCount": 5,
         "theologicalCount": 0,
@@ -566,11 +566,7 @@
         "storyNum": 19
       },
       "missingHeadings": [],
-      "quality": {
-        "observationMissingFrames": [
-          "19-02"
-        ]
-      }
+      "quality": {}
     },
     {
       "story": 20,
@@ -665,7 +661,7 @@
       "inputSource": "docx",
       "softMetrics": {
         "frameCount": 10,
-        "observationFrameCount": 9,
+        "observationFrameCount": 10,
         "translationFrameCount": 10,
         "discourseCount": 3,
         "theologicalCount": 0,
@@ -686,11 +682,7 @@
         "storyNum": 23
       },
       "missingHeadings": [],
-      "quality": {
-        "observationMissingFrames": [
-          "23-08"
-        ]
-      }
+      "quality": {}
     },
     {
       "story": 24,
@@ -907,7 +899,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 8,
+        "translationTermTotal": 15,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1092,7 +1084,7 @@
       "inputSource": "docx",
       "softMetrics": {
         "frameCount": 11,
-        "observationFrameCount": 10,
+        "observationFrameCount": 11,
         "translationFrameCount": 11,
         "discourseCount": 3,
         "theologicalCount": 0,
@@ -1113,11 +1105,7 @@
         "storyNum": 37
       },
       "missingHeadings": [],
-      "quality": {
-        "observationMissingFrames": [
-          "37-10"
-        ]
-      }
+      "quality": {}
     },
     {
       "story": 38,
@@ -1418,13 +1406,13 @@
         "discourseCount": 4,
         "theologicalCount": 0,
         "journalCount": 0,
-        "hasInlineCommunityStudy": false,
+        "hasInlineCommunityStudy": true,
         "translationTermTotal": 24,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
           "hasPersonalReflection": true,
-          "hasCommunityStudyInline": false,
+          "hasCommunityStudyInline": true,
           "hasMovement2Tx": false,
           "hasMovement3Tx": true,
           "hasMovement4Tx": true,
