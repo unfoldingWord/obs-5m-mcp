@@ -10,6 +10,13 @@ import {
   findUnplacedParagraphs,
   unescapeDocxText,
 } from "../../src/content/docxToObsTfMd.js";
+import {
+  applyStory47AiFill,
+  AI_TRANSLATION_COMMENT,
+  ENGLISH_STORY1_PAGE_BREAK_LANDMARKS,
+  pageBreakLandmarks,
+  unitForStory,
+} from "../../src/content/devotionalUnits.js";
 import { parseObsTfStoryMarkdown } from "../../src/content/obsTfParser.js";
 import { DOCX_INTENTIONAL_OMISSIONS } from "../../src/content/docxIntentionalOmissions.js";
 
@@ -190,10 +197,13 @@ describe("docxToObsTfMd", () => {
       storyNum: 2,
       docxBytes: sampleStoryDocx({ communityActivities: 7 }),
     });
-    expect(four.storyMarkdown).toContain("Aktivitas 4");
-    expect(four.storyMarkdown).not.toContain("Aktivitas 5");
-    expect(seven.storyMarkdown).toContain("Aktivitas 7");
-    expect(seven.storyMarkdown.match(/### Aktivitas \d+/g)?.length).toBe(7);
+    // Activities live in Community Study TX section (English shape)
+    expect(four.communityStudyMarkdown).toContain("Aktivitas 4");
+    expect(four.communityStudyMarkdown).not.toContain("Aktivitas 5");
+    expect(seven.communityStudyMarkdown).toContain("Aktivitas 7");
+    expect(
+      seven.communityStudyMarkdown?.match(/### Aktivitas \d+/g)?.length,
+    ).toBe(7);
   });
 
   it("unescapes \\! and \\[", () => {
@@ -285,13 +295,17 @@ describe("docxToObsTfMd", () => {
       /^1 Selanjutnya, saudara-saudara, berdoalah untuk kami\. 2 Tesalonika 3:1-2$/m,
     );
     expect(plain).not.toMatch(/^#\s*1 Selanjutnya/m);
-    const { storyMarkdown } = convertDocxToObsTfMd({
+    const { storyMarkdown, communityStudyMarkdown } = convertDocxToObsTfMd({
       language: "id",
       storyNum: 2,
       docxBytes: docx,
     });
-    expect(storyMarkdown).toMatch(/^# Studi Komunitas:/m);
+    expect(storyMarkdown).toMatch(
+      /!\[\[obs-devotionals-unit-\d+#Studi Komunitas:/,
+    );
+    expect(communityStudyMarkdown).toMatch(/^## Studi Komunitas:/m);
     expect(storyMarkdown).not.toMatch(/^# Selanjutnya/m);
+    expect(communityStudyMarkdown).not.toMatch(/^# Selanjutnya/m);
   });
 
   it("keeps a space when w:tab separates a bare frame id from following text", () => {
@@ -567,14 +581,15 @@ describe("docxToObsTfMd", () => {
       /^2 Bertekunlah dalam doa dan dalam pada itu berjaga-jagalah/m,
     );
     expect(plain).not.toMatch(/^#+\s*2 Bertekunlah/m);
-    const { storyMarkdown } = convertDocxToObsTfMd({
+    const { storyMarkdown, communityStudyMarkdown } = convertDocxToObsTfMd({
       language: "id",
       storyNum: 47,
       docxBytes: docx,
     });
-    expect(storyMarkdown).toContain("2 Bertekunlah dalam doa");
-    expect(storyMarkdown).not.toMatch(/^##\s*2 Bertekunlah/m);
-    expect(storyMarkdown).not.toMatch(/^##\s*Bertekunlah/m);
+    const blob = `${storyMarkdown}\n${communityStudyMarkdown ?? ""}`;
+    expect(blob).toContain("2 Bertekunlah dalam doa");
+    expect(blob).not.toMatch(/^##\s*2 Bertekunlah/m);
+    expect(blob).not.toMatch(/^##\s*Bertekunlah/m);
   });
 
   it("keeps Refleksi Jurnal questions when the Word file omits the 4.1 heading (story 46)", () => {
@@ -816,6 +831,7 @@ describe("docxToObsTfMd", () => {
       [
         placedOnly.storyMarkdown,
         ...Object.values(placedOnly.transclusions),
+        placedOnly.communityStudyMarkdown ?? "",
       ].join("\n"),
       DOCX_INTENTIONAL_OMISSIONS,
     );
@@ -1168,16 +1184,20 @@ describe("docxToObsTfMd", () => {
       { text: "7 Kesimpulan", style: "Heading2" },
       { text: "Done." },
     ]);
-    const { storyMarkdown, transclusions } = convertDocxToObsTfMd({
-      language: "id",
-      storyNum: 38,
-      docxBytes: docx,
-    });
-    expect(storyMarkdown).toMatch(/^# Studi [Kk]omunitas:/m);
+    const { storyMarkdown, transclusions, communityStudyMarkdown } =
+      convertDocxToObsTfMd({
+        language: "id",
+        storyNum: 38,
+        docxBytes: docx,
+      });
+    expect(storyMarkdown).toMatch(
+      /!\[\[obs-devotionals-unit-\d+#Studi [Kk]omunitas:/i,
+    );
+    expect(communityStudyMarkdown).toMatch(/^## Studi [Kk]omunitas:/m);
     expect(storyMarkdown).toContain("![[movement_3_checking]]");
     expect(transclusions["movement_3_checking.md"]).toContain("Check body.");
     expect(storyMarkdown).not.toMatch(/^# Pemeriksaan tim/m);
-    expect(storyMarkdown).toMatch(/^### Nyanyikan Pujian/m);
+    expect(communityStudyMarkdown).toMatch(/^### Nyanyikan Pujian/m);
   });
 
   it("uses Title/Subtitle for front matter, not community-study heading (story 7)", () => {
@@ -1231,42 +1251,169 @@ describe("docxToObsTfMd", () => {
       storyNum: 7,
       docxBytes: docx,
     });
-    expect(storyMarkdown).toMatch(/^title: (?!.*Studi Komunitas)/m);
+    // Abel C: normalize brand title; never take Studi Komunitas as title
+    expect(storyMarkdown).toMatch(/^title: Cerita Alkitab Terbuka\s*$/m);
     expect(storyMarkdown).toMatch(/subtitle: Allah Memberkati Yakub/);
-    expect(storyMarkdown).not.toMatch(
-      /^title: .*Studi Komunitas/m,
-    );
+    expect(storyMarkdown).not.toMatch(/^title: .*Studi Komunitas/m);
+  });
+
+  describe("Corrección 5 — English-shape packaging", () => {
+    it("emits devotionals TX marker and ## Community Study section (not inline H1)", () => {
+      const result = convertDocxToObsTfMd({
+        language: "id",
+        storyNum: 1,
+        docxBytes: sampleStoryDocx(),
+      });
+      const unit = unitForStory(1);
+      expect(unit).toBe(3);
+      expect(result.storyMarkdown).toContain(
+        `![[obs-devotionals-unit-${unit}#${result.communityStudyAnchor}]]`,
+      );
+      expect(result.storyMarkdown).not.toMatch(/^# Studi Komunitas:/m);
+      expect(result.communityStudyMarkdown).toMatch(
+        /^## Studi Komunitas: Kegiatan Bersama/m,
+      );
+      expect(result.communityStudyMarkdown).toContain("### Aktivitas");
+    });
+
+    it("normalizes title to Cerita Alkitab Terbuka even when Word Title differs", () => {
+      const docx = buildTestDocx([
+        { text: "Alkitab Bergambar Untuk Semua", style: "Title" },
+        { text: "Judul Uji", style: "Subtitle" },
+        { text: "0 Pengantar", style: "Heading2" },
+        { text: "0.1 Pokok Pikiran Utama", style: "Heading3" },
+        { text: "Ide." },
+        { text: "0.2 Ayat Pengakuan Iman", style: "Heading3" },
+        { text: "Ayat." },
+        { text: "0.3 Rangkuman Metanarasi", style: "Heading3" },
+        { text: "Meta." },
+        { text: "0.4 Cerita Alkitab Terbuka: Judul Uji", style: "Heading3" },
+        { text: "02-01" },
+        { text: "Bingkai." },
+        { text: "1 Studi Komunitas: Kegiatan Bersama", style: "Heading2" },
+        { text: "1.1 Aktivitas", style: "Heading3" },
+        { text: "Isi." },
+        {
+          text: "2 Penafsiran Alkitabiah: Mengamati Detail Cerita",
+          style: "Heading2",
+        },
+        { text: "2.1 Pertanyaan-Pertanyaan Observasi", style: "Heading3" },
+        { text: "02-01", style: "Heading4" },
+        { text: "Apa?" },
+        { text: "Itu." },
+        { text: "2.2 Pertanyaan-Pertanyaan Penerjemahan", style: "Heading3" },
+        { text: "02-01", style: "Heading4" },
+        { text: "Allah. Istilah Allah. Bagaimana Anda mengartikan Allah?" },
+        { text: "3 Dialog Teologis: Membahas Makna", style: "Heading2" },
+        { text: "3.1 Pertanyaan-pertanyaan Diskursus", style: "Heading3" },
+        { text: "Bagaimana? (02-01)" },
+        { text: "Jawaban. (02-01)" },
+        { text: "3.2 Pertanyaan-pertanyaan Teologis", style: "Heading3" },
+        { text: "1. Apa?" },
+        { text: "3.3 Naskah Awal Terjemahan", style: "Heading3" },
+        { text: "Draft." },
+        { text: "4 Refleksi Pribadi: Mengikuti", style: "Heading2" },
+        { text: "4.1 Refleksi Jurnal", style: "Heading3" },
+        { text: "1. Bagaimana?" },
+        { text: "4.2 Pemeriksaan Tim", style: "Heading3" },
+        { text: "Check." },
+        { text: "5 Praktik Pelayanan: Melayani", style: "Heading2" },
+        { text: "Ministry." },
+        { text: "6 Penjangkauan Misi: Berbagi", style: "Heading2" },
+        { text: "Mission." },
+        { text: "7 Kesimpulan", style: "Heading2" },
+        { text: "Done." },
+      ]);
+      const { storyMarkdown } = convertDocxToObsTfMd({
+        language: "id",
+        storyNum: 2,
+        docxBytes: docx,
+      });
+      expect(storyMarkdown).toMatch(/^title: Cerita Alkitab Terbuka\s*$/m);
+      expect(storyMarkdown).not.toMatch(/Alkitab Bergambar Untuk Semua/);
+    });
+
+    it("places page breaks at the same landmarks as English obs_story_1", () => {
+      const result = convertDocxToObsTfMd({
+        language: "id",
+        storyNum: 1,
+        docxBytes: sampleStoryDocx(),
+      });
+      expect(pageBreakLandmarks(result.storyMarkdown)).toEqual([
+        ...ENGLISH_STORY1_PAGE_BREAK_LANDMARKS,
+      ]);
+      const en = readFileSync(
+        path.join(root, "tests/fixtures/en_obs_tf/obs_story_1.md"),
+        "utf8",
+      );
+      expect(pageBreakLandmarks(en)).toEqual([
+        ...ENGLISH_STORY1_PAGE_BREAK_LANDMARKS,
+      ]);
+    });
+
+    it("fails before AI fill when story 47 lacks theo list; passes after applyStory47AiFill", () => {
+      // Minimal story with drafting text wrongly under Teologis (like real 47)
+      const docx = sampleStoryDocx();
+      const base = convertDocxToObsTfMd({
+        language: "id",
+        storyNum: 47,
+        docxBytes: docx,
+      });
+      // Simulate missing theo + missing drafting marker like real source gap
+      let broken = base.storyMarkdown
+        .replace(
+          /### Pertanyaan-pertanyaan Teologis[\s\S]*?(?=## Refleksi Pribadi)/,
+          "### Pertanyaan-Pertanyaan Teologis\n\nBekerjalah sebagai tim. Membuat Naskah Awal Terjemahan. Diskusikan dan Revisi.\n\n",
+        )
+        .replace(/!\[\[movement_2_drafting\]\]\n*/g, "");
+      expect(broken).not.toContain("![[movement_2_drafting]]");
+      const theoOnly =
+        broken.split(/^###\s+Pertanyaan[- ]*pertanyaan\s+Teologis.*$/im)[1]?.split(
+          /^##\s+Refleksi Pribadi/im,
+        )[0] ?? "";
+      expect(theoOnly.match(/^\d+\.\s+/m)).toBeFalsy();
+
+      const ai = `### Pertanyaan-Pertanyaan Teologis ${AI_TRANSLATION_COMMENT}
+
+Jawablah pertanyaan-pertanyaan teologi berikut ini. ${AI_TRANSLATION_COMMENT}
+
+1. Pertanyaan satu? ${AI_TRANSLATION_COMMENT}
+2. Pertanyaan dua? ${AI_TRANSLATION_COMMENT}
+3. Pertanyaan tiga? ${AI_TRANSLATION_COMMENT}
+`;
+      const filled = applyStory47AiFill({
+        storyMarkdown: broken,
+        transclusions: { ...base.transclusions },
+        aiTheologicalMd: ai,
+      });
+      expect(filled.storyMarkdown).toContain("![[movement_2_drafting]]");
+      expect(filled.storyMarkdown).toContain("1. Pertanyaan satu?");
+      expect(filled.storyMarkdown).toContain(AI_TRANSLATION_COMMENT);
+      // AI lines are recognizable and must not be treated as format noise
+      const aiLines = filled.storyMarkdown
+        .split("\n")
+        .filter((l) => l.includes("Diterjemahkan oleh AI"));
+      expect(aiLines.length).toBeGreaterThanOrEqual(3);
+    });
   });
 
   const incoming = listIncomingDocx();
   const describeIncoming = incoming.length ? describe : describe.skip;
 
   describeIncoming("docx vs existing PDF-derived stories (needs incoming-docx)", () => {
-    it("headings for stories 1–16 match PDF output except fixed allowlist", () => {
-      const bundlePath = path.join(root, "data/obs-tf-md/id/bundle.json");
+    it("stories 1–16 use English-shape packaging (TX devotionals, page breaks, brand title)", () => {
       const comparePath = path.join(
         root,
         "data/obs-tf-md/id/docx-compare-report.json",
       );
-      const allowPath = path.join(
-        root,
-        "data/obs-tf-md/id/docx-allowed-heading-diffs.json",
-      );
-      if (!existsSync(bundlePath) || !existsSync(allowPath)) return;
-      const bundle = JSON.parse(readFileSync(bundlePath, "utf8")) as {
-        stories: Record<string, string>;
-      };
       const compare = existsSync(comparePath)
         ? (JSON.parse(readFileSync(comparePath, "utf8")) as {
             stories?: Array<{
               story: number;
-              pdfHeadings?: string[];
+              pdfFrameCount?: number;
             }>;
           })
         : { stories: [] };
-      const allowFile = JSON.parse(readFileSync(allowPath, "utf8")) as {
-        stories: Record<string, string[]>;
-      };
 
       const byNum = new Map(
         incoming.map((f) => {
@@ -1275,39 +1422,39 @@ describe("docxToObsTfMd", () => {
         }),
       );
 
-      const headingList = (md: string) =>
-        [...md.matchAll(/^#{1,9}\s+.+$/gm)].map((m) => m[0]);
-
       for (let n = 1; n <= 16; n++) {
         const docxPath = byNum.get(n);
         if (!docxPath) continue;
-        const row = compare.stories?.find((s) => s.story === n);
-        const pdfHeads =
-          row?.pdfHeadings ??
-          (bundle.stories[String(n)]
-            ? headingList(bundle.stories[String(n)]!)
-            : null);
-        if (!pdfHeads) continue;
-        const { storyMarkdown } = convertDocxToObsTfMd({
+        const { storyMarkdown, communityStudyMarkdown } = convertDocxToObsTfMd({
           language: "id",
           storyNum: n,
           docxBytes: new Uint8Array(readFileSync(docxPath)),
         });
-        const docxHeads = headingList(storyMarkdown);
-        // Fixed reviewed allowlist only — never the live headingDiffs list.
-        const allowed = new Set(allowFile.stories[String(n)] ?? []);
-        const unexplained: string[] = [];
-        const max = Math.max(pdfHeads.length, docxHeads.length);
-        for (let i = 0; i < max; i++) {
-          if (pdfHeads[i] !== docxHeads[i]) {
-            const marker = `${pdfHeads[i] ?? "(missing)"}↔${docxHeads[i] ?? "(missing)"}`;
-            if (!allowed.has(marker)) unexplained.push(marker);
-          }
-        }
         expect(
-          unexplained,
-          `story ${n} unexplained heading diffs`,
-        ).toEqual([]);
+          storyMarkdown,
+          `story ${n} title`,
+        ).toMatch(/^title: Cerita Alkitab Terbuka\s*$/m);
+        expect(
+          storyMarkdown,
+          `story ${n} must not inline Community Study`,
+        ).not.toMatch(/^#{1,2}\s+Studi\s+Komunitas:/m);
+        expect(
+          storyMarkdown,
+          `story ${n} devotionals TX`,
+        ).toMatch(/!\[\[obs-devotionals-unit-\d+#Studi\s+Komunitas:/i);
+        expect(communityStudyMarkdown?.length ?? 0).toBeGreaterThan(40);
+        expect(pageBreakLandmarks(storyMarkdown)).toEqual([
+          ...ENGLISH_STORY1_PAGE_BREAK_LANDMARKS,
+        ]);
+        const row = compare.stories?.find((s) => s.story === n);
+        if (row?.pdfFrameCount != null) {
+          const frames = [
+            ...storyMarkdown.matchAll(/^#{6,9}\s+(\d{2}-\d{2})\s*$/gm),
+          ];
+          expect(frames.length, `story ${n} frame count`).toBe(
+            row.pdfFrameCount,
+          );
+        }
       }
     });
   });

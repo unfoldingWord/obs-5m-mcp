@@ -6,6 +6,8 @@
 export const DOCX_INTENTIONAL_OMISSIONS: readonly string[] = [
   // Document chrome sometimes omitted or replaced by front matter / fallbacks
   "Cerita Alkitab Terbuka",
+  // Word Title for stories 2–16; Abel C normalizes front matter to Cerita Alkitab Terbuka
+  "Alkitab Bergambar Untuk Semua",
   // Truncated run in story 7 ("A" missing) — full title is in front matter
   "lkitab Bergambar Untuk Semua",
   // English cover line; Indonesian subtitle "Stefanus dan Filipus" is used

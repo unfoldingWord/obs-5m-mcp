@@ -13,6 +13,7 @@ import {
   type ConvertPdfOptions,
   type ConvertPdfResult,
 } from "./pdfToObsTfMd.js";
+import { unitForStory } from "./devotionalUnits.js";
 import { locateStructureSections } from "./sectionLocator.js";
 import {
   loadStructureMap,
@@ -27,6 +28,11 @@ export interface ConvertDocxOptions {
   /** Optional DCS en_obs_tf markdown for frame/image hints */
   dcsReferenceMd?: string;
   structureMap?: StructureMap;
+  /** Override English-shape packaging (default on for language=id). */
+  communityStudyPackaging?: "inline" | "transclusion";
+  pageBreaks?: boolean;
+  forcedDocTitle?: string;
+  devotionalUnit?: number;
 }
 
 export interface MissingHeading {
@@ -742,6 +748,13 @@ export function convertDocxToObsTfMd(
   const map = options.structureMap ?? loadStructureMap(language);
   const plainText = extractDocxPlainText(options.docxBytes, map);
   const missingHeadings = findMissingHeadings(plainText, map);
+  const englishShape = language === "id";
+  const packaging =
+    options.communityStudyPackaging ??
+    (englishShape ? "transclusion" : "inline");
+  const unit =
+    options.devotionalUnit ??
+    (packaging === "transclusion" ? unitForStory(options.storyNum) : null);
   const pdfOpts: ConvertPdfOptions = {
     language,
     storyNum: options.storyNum,
@@ -749,6 +762,12 @@ export function convertDocxToObsTfMd(
     dcsReferenceMd: options.dcsReferenceMd,
     structureMap: map,
     scrubPageNumbers: false,
+    communityStudyPackaging: packaging,
+    pageBreaks: options.pageBreaks ?? englishShape,
+    forcedDocTitle:
+      options.forcedDocTitle ??
+      (englishShape ? "Cerita Alkitab Terbuka" : undefined),
+    devotionalUnit: unit ?? undefined,
   };
   const converted = convertPdfTextToObsTfMd(pdfOpts);
   return {

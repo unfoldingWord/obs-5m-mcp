@@ -185,7 +185,7 @@ Generated from Indonesian Five Movements Word documents by [obs-5m-mcp](https://
 
 - \`manifest.yaml\` — Door43 / RC metadata (\`subject: OBS Theological Formation\`)
 - \`obs_story_N.md\` — stories ${options.storyNums.join(", ")}
-- \`transclusions/\` — shared movement/conclusion templates only (EN-style)
+- \`transclusions/\` — shared movement/conclusion templates + \`obs-devotionals-unit-N.md\` (EN-style; per-story \`*_story_N.md\` variants are not exported)
 - \`LICENSE.md\` — CC BY-SA 4.0 notice
 
 Structural headings follow English \`en_obs_tf\` so tools can parse movements the same way; body text is Indonesian.
@@ -225,9 +225,9 @@ curl -s "https://git.door43.org/api/v1/catalog/search?topic=tc-ready&stage=prod&
 
 - Checking level is set to \`1\` (converted draft). Raise after human review.
 - All 50 stories are included when \`data/obs-tf-md/id/\` has been converted from the Word pack.
-- Community Study is story-unique and embedded inline in each \`obs_story_N.md\`.
+- Community Study matches English \`en_obs_tf\`: \`![[obs-devotionals-unit-N#Studi Komunitas: …]]\` with content in \`transclusions/obs-devotionals-unit-N.md\`.
 - Shared movements/conclusion match English \`en_obs_tf\`: \`![[movement_2_drafting]]\`, \`![[movement_3_checking]]\`, \`![[movement_4]]\`, \`![[movement_5]]\`, \`![[conclusion]]\`.
-- When a story's movement/conclusion wording diverges from the shared template, that section is inlined into the story instead of linked.
+- Per-story divergent movement/conclusion wording is kept as local \`*_story_N.md\` for review and is **not** published in this export.
 `;
 }
 
@@ -323,12 +323,16 @@ async function main() {
     await writeFile(path.join(outDir, file), normalized, "utf8");
   }
 
-  // Transclusions (shared + community studies)
+  // Transclusions: shared movements + devotionals units.
+  // Do NOT publish per-story divergent variants (*_story_N.md) — Abel decides.
   const transSrc = path.join(sourceDir, "transclusions");
+  const SKIP_TX =
+    /^(movement_2_drafting|movement_3_checking|movement_4|movement_5|conclusion)_story_\d+\.md$/i;
   if (await pathExists(transSrc)) {
     const tFiles = await readdir(transSrc);
     for (const f of tFiles) {
       if (!f.endsWith(".md")) continue;
+      if (SKIP_TX.test(f)) continue;
       await cp(path.join(transSrc, f), path.join(outDir, "transclusions", f));
     }
   }

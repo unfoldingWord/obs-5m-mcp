@@ -2,8 +2,8 @@
   "note": "Reviewed source gaps — convert:id:docx may deviate from the English skeleton only for these stories/checks.",
   "stories": {
     "14": {
-      "checks": ["missingJournal", "missingCheckingMarker"],
-      "reason": "Fuente sin 4.1 Refleksi Jurnal ni 4.2 Pemeriksaan Tim"
+      "checks": ["missingJournal"],
+      "reason": "Fuente sin 4.1 Refleksi Jurnal; 4.2 ahora sale como ![[movement_3_checking]] compartido"
     },
     "21": {
       "checks": ["frameQuestionMismatch"],
@@ -30,8 +30,8 @@
       "reason": "Fuente cita frame 43-03 en discurso de historia 44"
     },
     "47": {
-      "checks": ["missingDraftingMarker", "missingTheological"],
-      "reason": "Fuente sin 3.3 ni preguntas teológicas"
+      "checks": [],
+      "reason": "Huecos de fuente rellenados con AI (story-47-missing.md): teológicas + marcador drafting. story-33-missing.md NO se usa (pendiente Abel)."
     }
   }
 }

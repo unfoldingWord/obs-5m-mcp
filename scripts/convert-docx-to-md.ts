@@ -24,6 +24,15 @@ import {
   findUnplacedParagraphs,
 } from "../src/content/docxToObsTfMd.js";
 import { DOCX_INTENTIONAL_OMISSIONS } from "../src/content/docxIntentionalOmissions.js";
+import {
+  applyStory47AiFill,
+  buildDevotionalUnitFile,
+  ENGLISH_STORY1_PAGE_BREAK_LANDMARKS,
+  loadDevotionalUnitsMap,
+  pageBreakLandmarks,
+  parseUnitHeaders,
+  unitForStory,
+} from "../src/content/devotionalUnits.js";
 import { countTranslationTerms } from "../src/content/pdfToObsTfMd.js";
 import {
   buildDcsStructureProfile,
@@ -47,6 +56,19 @@ const ALLOWED_DIFFS_PATH = path.join(
 const ALLOWED_FORMAT_GAPS_PATH = path.join(
   OUT_DIR,
   "docx-allowed-format-gaps.json",
+);
+const DEVOTIONAL_UNITS_PATH = path.join(ROOT, "data", "devotional-units.json");
+const AI_HEADERS_PATH = path.join(
+  ROOT,
+  "data",
+  "ai-translations",
+  "devotionals-unit-headers.md",
+);
+const AI_STORY47_PATH = path.join(
+  ROOT,
+  "data",
+  "ai-translations",
+  "story-47-missing.md",
 );
 const FIXTURE_STORY1 = path.join(
   ROOT,
@@ -201,6 +223,8 @@ function skeletonFlags(storyMarkdown: string) {
       /^## (?:Personal Reflection|Refleksi Pribadi|4\b)/m.test(storyMarkdown),
     hasCommunityStudyInline:
       /^#{1,2}\s+(?:Studi\s+Komunitas|Community\s+Study)/im.test(storyMarkdown),
+    hasCommunityStudyTx:
+      /!\[\[obs-devotionals-unit-\d+#Studi\s+Komunitas:/i.test(storyMarkdown),
     hasMovement2Tx: storyMarkdown.includes("![[movement_2_drafting]]"),
     hasMovement3Tx: storyMarkdown.includes("![[movement_3_checking]]"),
     hasMovement4Tx: storyMarkdown.includes("![[movement_4]]"),
@@ -299,14 +323,16 @@ function softMetrics(storyMarkdown: string, storyNum: number) {
   };
 }
 
-/** English-skeleton format checks for Indonesian output (finding C4.5). */
+/** English-skeleton format checks for Indonesian output (finding C4.5 / C5). */
 function formatSkeletonDeviations(storyMarkdown: string): string[] {
   const d: string[] = [];
   const sk = skeletonFlags(storyMarkdown);
   if (!sk.hasBiblicalInterpretation) d.push("missingBiblicalInterpretation");
   if (!sk.hasTheologicalDialogue) d.push("missingTheologicalDialogue");
   if (!sk.hasPersonalReflection) d.push("missingPersonalReflection");
-  if (!sk.hasCommunityStudyInline) d.push("missingCommunityStudyInline");
+  // English shape: Community Study is a devotionals TX, not inline H1
+  if (sk.hasCommunityStudyInline) d.push("communityStudyStillInline");
+  if (!sk.hasCommunityStudyTx) d.push("missingCommunityStudyTx");
   if (!sk.hasMovement2Tx) d.push("missingDraftingMarker");
   if (!sk.hasMovement3Tx) d.push("missingCheckingMarker");
   if (!sk.hasMovement4Tx) d.push("missingMinistryMarker");
@@ -340,6 +366,23 @@ function formatSkeletonDeviations(storyMarkdown: string): string[] {
     d.push("inventedDiscourseHeading");
   }
   if (/\n\n$/.test(storyMarkdown)) d.push("trailingDoubleNewline");
+
+  // Front-matter title normalized (Abel C)
+  if (!/^title:\s*Cerita Alkitab Terbuka\s*$/m.test(storyMarkdown)) {
+    d.push("titleNotNormalized");
+  }
+
+  // Page-break landmarks vs English story 1 skeleton (Abel B)
+  const landmarks = pageBreakLandmarks(storyMarkdown);
+  if (
+    landmarks.length !== ENGLISH_STORY1_PAGE_BREAK_LANDMARKS.length ||
+    landmarks.some((l, i) => l !== ENGLISH_STORY1_PAGE_BREAK_LANDMARKS[i])
+  ) {
+    // Stories missing optional sections may lack a landmark — still flag;
+    // allowlist covers known source gaps.
+    d.push("pageBreakLandmarkMismatch");
+  }
+
   return d;
 }
 
@@ -380,11 +423,28 @@ async function main() {
 
   await mkdir(TRANS_DIR, { recursive: true });
 
+  const unitMap = loadDevotionalUnitsMap(DEVOTIONAL_UNITS_PATH);
+  let unitHeaders = new Map<number, { titleLine: string; introLine: string }>();
+  try {
+    unitHeaders = parseUnitHeaders(await readFile(AI_HEADERS_PATH, "utf8"));
+  } catch {
+    console.warn(`Missing ${AI_HEADERS_PATH}; unit files will lack AI headers`);
+  }
+  let story47Ai = "";
+  try {
+    story47Ai = await readFile(AI_STORY47_PATH, "utf8");
+  } catch {
+    console.warn(`Missing ${AI_STORY47_PATH}; story 47 AI fill skipped`);
+  }
+
   const bundle = {
     language: LANG,
     stories: {} as Record<string, string>,
     transclusions: {} as Record<string, string>,
   };
+
+  /** storyNum → Community Study section markdown for unit assembly */
+  const communityByStory = new Map<number, string>();
 
   if (storyFilter) {
     try {
@@ -512,12 +572,36 @@ async function main() {
       docxBytes: bytes,
       dcsReferenceMd: dcsMd ?? undefined,
       structureMap: map,
+      devotionalUnit: unitForStory(storyNum, unitMap) ?? undefined,
     });
     let storyMarkdown = converted.storyMarkdown;
-    const transclusions = converted.transclusions;
+    let transclusions = converted.transclusions;
+    if (converted.communityStudyMarkdown) {
+      communityByStory.set(storyNum, converted.communityStudyMarkdown);
+    }
+
+    // Story 47: AI theological questions + drafting marker (Abel C5 addendum)
+    if (storyNum === 47 && story47Ai.trim()) {
+      const filled = applyStory47AiFill({
+        storyMarkdown,
+        transclusions,
+        aiTheologicalMd: story47Ai,
+      });
+      storyMarkdown = filled.storyMarkdown;
+      transclusions = filled.transclusions;
+      // Drafting was missing in source; marker now present
+      converted.missingHeadings = converted.missingHeadings.filter(
+        (h) => h.key !== "drafting",
+      );
+    }
+
     coverageInputs.set(storyNum, {
       paragraphs,
-      outputBlob: [storyMarkdown, ...Object.values(transclusions)].join("\n"),
+      outputBlob: [
+        storyMarkdown,
+        ...Object.values(transclusions),
+        converted.communityStudyMarkdown ?? "",
+      ].join("\n"),
     });
 
     await writeFile(
@@ -718,16 +802,55 @@ async function main() {
     );
   }
 
-  // Drop stale community_study_* / old variants; keep this run's divergent files.
+  // Assemble obs-devotionals-unit-N.md (units with stories only; skip 1–2).
+  const devotionalsWritten: string[] = [];
+  for (const entry of unitMap) {
+    if (!entry.stories.length) continue;
+    const header = unitHeaders.get(entry.unit);
+    if (!header) {
+      console.warn(
+        `No AI header for unit ${entry.unit}; skipping obs-devotionals-unit-${entry.unit}.md`,
+      );
+      continue;
+    }
+    const sections: string[] = [];
+    for (const sn of entry.stories) {
+      const section = communityByStory.get(sn);
+      if (section) sections.push(section);
+    }
+    if (!sections.length) continue;
+    const fileName = `obs-devotionals-unit-${entry.unit}.md`;
+    const content = buildDevotionalUnitFile({
+      unit: entry.unit,
+      headerTitleLine: header.titleLine,
+      headerIntroLine: header.introLine,
+      sections,
+    });
+    await writeFile(path.join(TRANS_DIR, fileName), content, "utf8");
+    bundle.transclusions[fileName] = content;
+    devotionalsWritten.push(fileName);
+    console.log(
+      `Wrote ${fileName} (${sections.length} Community Study section(s))`,
+    );
+  }
+
+  // Drop stale community_study_* / old variants; keep devotionals + this run's divergent files.
   try {
     const tFiles = await readdir(TRANS_DIR);
     const keepVariants = new Set(
       divergentTx.map((d) => String(d.variant ?? "")),
     );
+    const keepDevotionals = new Set(devotionalsWritten);
     for (const f of tFiles) {
       if (!f.endsWith(".md")) continue;
       if (SHARED_TX.has(f)) continue;
       if (keepVariants.has(f)) continue;
+      if (keepDevotionals.has(f)) continue;
+      if (/^obs-devotionals-unit-\d+\.md$/i.test(f)) {
+        // Stale unit file from a prior run with different set
+        await unlink(path.join(TRANS_DIR, f));
+        continue;
+      }
       if (f.startsWith("community_study_")) {
         await unlink(path.join(TRANS_DIR, f));
         continue;

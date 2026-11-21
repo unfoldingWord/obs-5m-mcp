@@ -16,6 +16,11 @@ import {
   stripSectionIdsFromHeadings,
   type LocatedSection,
 } from "./sectionLocator.js";
+import {
+  buildCommunityStudySection,
+  communityStudyTransclusionLink,
+  PAGE_BREAK,
+} from "./devotionalUnits.js";
 
 export interface ConvertPdfOptions {
   language?: string;
@@ -30,6 +35,18 @@ export interface ConvertPdfOptions {
    * digits in headings/body (e.g. "Aktivitas 4", "Kejadian 1") survive.
    */
   scrubPageNumbers?: boolean;
+  /**
+   * When `transclusion`, Community Study is returned separately and the story
+   * gets `![[obs-devotionals-unit-N#…]]` (English shape). Default `inline`
+   * keeps PDF-pipeline behavior.
+   */
+  communityStudyPackaging?: "inline" | "transclusion";
+  /** Unit number for obs-devotionals-unit-N (required when packaging=transclusion). */
+  devotionalUnit?: number;
+  /** Force front-matter title (Indonesian docx → "Cerita Alkitab Terbuka"). */
+  forcedDocTitle?: string;
+  /** Insert `<!-- page break -->` at English skeleton positions. */
+  pageBreaks?: boolean;
 }
 
 export interface ConvertPdfResult {
@@ -38,6 +55,9 @@ export interface ConvertPdfResult {
   subtitle: string;
   storyNum: number;
   language: string;
+  /** Present when communityStudyPackaging === "transclusion". */
+  communityStudyMarkdown?: string;
+  communityStudyAnchor?: string;
 }
 
 type CueKey = StructureCueKey;
@@ -1109,6 +1129,37 @@ export function convertPdfTextToObsTfMd(
     ? `${hCommunity}\n\n${communityBody.trim()}\n`
     : "";
 
+  const packCommunityAsTx =
+    options.communityStudyPackaging === "transclusion" &&
+    Boolean(communityBody.trim());
+  const unit = options.devotionalUnit;
+  let communityStudyMarkdown: string | undefined;
+  let communityStudyAnchor: string | undefined;
+  let communityTxLink = "";
+  if (packCommunityAsTx) {
+    // Prefer Indonesian title text after "Studi Komunitas:"
+    const rawTitle =
+      located.get("communityStudy")?.sourceTitle?.replace(
+        /^#{1,6}\s*/,
+        "",
+      ) ||
+      communityTitle;
+    const titleForAnchor = rawTitle
+      .replace(/^\d+\s+/, "")
+      .replace(/^Studi\s+Komunitas:\s*/i, "")
+      .replace(/\s+/g, " ")
+      .trim() || communityTitle;
+    const built = buildCommunityStudySection(titleForAnchor, communityBody);
+    communityStudyMarkdown = built.markdown;
+    communityStudyAnchor = built.anchorTitle;
+    if (unit != null) {
+      communityTxLink = communityStudyTransclusionLink(
+        unit,
+        built.anchorTitle,
+      );
+    }
+  }
+
   const transclusions: Record<string, string> = {};
   if (draftingBody.trim()) {
     transclusions[`${draftingFile}.md`] =
@@ -1139,7 +1190,9 @@ export function convertPdfTextToObsTfMd(
     frameLines.push("", f.text, "");
   }
 
-  const docTitle = extractDocTitle(text, language);
+  const docTitle =
+    options.forcedDocTitle?.trim() || extractDocTitle(text, language);
+  const pb = options.pageBreaks === true;
   const lines: string[] = [
     "---",
     `title: ${JSON.stringify(docTitle).slice(1, -1)}`,
@@ -1158,17 +1211,20 @@ export function convertPdfTextToObsTfMd(
     hMeta,
     metanarrative,
     "",
-    hStory,
-    "",
-    ...frameLines,
   ];
+  if (pb) lines.push(PAGE_BREAK, "");
+  lines.push(hStory, "", ...frameLines);
 
   if (bibleSource) {
     lines.push(`*Sebuah Cerita Alkitab dari: ${bibleSource}*`, "");
   }
 
-  // Community Study is story-unique → embed (not a shared TX)
-  if (communityMd.trim()) {
+  if (packCommunityAsTx && communityTxLink) {
+    if (pb) lines.push(PAGE_BREAK, "");
+    lines.push(communityTxLink, "");
+    if (pb) lines.push(PAGE_BREAK, "");
+  } else if (communityMd.trim()) {
+    // Community Study is story-unique → embed (PDF pipeline / legacy)
     lines.push(communityMd.trim(), "");
   }
 
@@ -1180,19 +1236,23 @@ export function convertPdfTextToObsTfMd(
     "",
     translationMd.trim(),
     "",
+  );
+  if (pb) lines.push(PAGE_BREAK, "");
+  lines.push(
     hDialogue,
     theologicalIntro(text, located, language),
     "",
     discourseMd.trim(),
     "",
-    theologicalMd.trim(),
-    "",
   );
+  if (pb) lines.push(PAGE_BREAK, "");
+  lines.push(theologicalMd.trim(), "");
 
   if (transclusions[`${draftingFile}.md`]) {
     lines.push(`![[${draftingFile}]]`, "");
   }
 
+  if (pb) lines.push(PAGE_BREAK, "");
   lines.push(
     hReflection,
     personalReflectionIntro(text, located, language),
@@ -1207,12 +1267,15 @@ export function convertPdfTextToObsTfMd(
     lines.push(`![[${checkingFile}]]`, "");
   }
   if (transclusions[`${ministryFile}.md`]) {
+    if (pb) lines.push(PAGE_BREAK, "");
     lines.push(`![[${ministryFile}]]`, "");
   }
   if (transclusions[`${missionalFile}.md`]) {
+    if (pb) lines.push(PAGE_BREAK, "");
     lines.push(`![[${missionalFile}]]`, "");
   }
   if (transclusions[`${conclusionFile}.md`]) {
+    if (pb) lines.push(PAGE_BREAK, "");
     lines.push(`![[${conclusionFile}]]`, "");
   }
 
@@ -1230,5 +1293,8 @@ export function convertPdfTextToObsTfMd(
     subtitle,
     storyNum,
     language,
+    ...(communityStudyMarkdown
+      ? { communityStudyMarkdown, communityStudyAnchor }
+      : {}),
   };
 }

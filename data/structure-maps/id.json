@@ -39,7 +39,7 @@
       "id": "1",
       "enTitle": "Community Study",
       "level": 1,
-      "packaging": "inline"
+      "packaging": "transclusion"
     },
     {
       "key": "biblicalInterpretation",
