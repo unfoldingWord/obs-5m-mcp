@@ -465,6 +465,7 @@ function parseObservationMd(
   storyNum: number,
   heading = "### Observation Questions",
   language = "en",
+  docx = false,
 ): string {
   const pad = String(storyNum).padStart(2, "0");
   const re = frameMarkerRegex(storyNum);
@@ -477,7 +478,9 @@ function parseObservationMd(
     fallbacksFor(language).observationIntro,
   );
 
-  const parts: string[] = [heading, "", intro, ""];
+  // Docx: English line format — heading then intro, `#### NN-NN  ` (hard
+  // break) directly followed by `question  ` / answer pairs.
+  const parts: string[] = docx ? [heading, intro, ""] : [heading, "", intro, ""];
 
   for (let i = 0; i < matches.length; i++) {
     const m = matches[i]!;
@@ -489,12 +492,19 @@ function parseObservationMd(
         : section.length;
     const body = section.slice(start, end).trim();
     const qa = pairQuestionsAnswers(body);
-    parts.push(`#### ${id}`, "");
+    if (docx) parts.push(`#### ${id}  `);
+    else parts.push(`#### ${id}`, "");
     if (!qa.length && body) {
       parts.push(reflow(body), "");
     } else {
       for (const { question, answer } of qa) {
-        parts.push(question, answer, "");
+        if (docx) {
+          parts.push(`${question}  `);
+          if (answer) parts.push(answer);
+          parts.push("");
+        } else {
+          parts.push(question, answer, "");
+        }
       }
     }
   }
@@ -604,7 +614,7 @@ function parseTranslationMd(
     fallbacksFor(language).translationIntro,
   );
 
-  const parts: string[] = [heading, "", intro, ""];
+  const parts: string[] = docx ? [heading, intro, ""] : [heading, "", intro, ""];
 
   for (let i = 0; i < matches.length; i++) {
     const m = matches[i]!;
@@ -615,7 +625,8 @@ function parseTranslationMd(
         ? (matches[i + 1]!.index ?? section.length)
         : section.length;
     const body = section.slice(start, end).trim();
-    parts.push(`#### ${id}`, "");
+    if (docx) parts.push(`#### ${id}  `);
+    else parts.push(`#### ${id}`, "");
     const boldItems = docx ? docxBoldTermParagraphs(body) : null;
     if (boldItems) {
       for (const item of boldItems) parts.push(item, "");
@@ -1321,6 +1332,7 @@ export function convertPdfTextToObsTfMd(
     storyNum,
     hObservation,
     language,
+    docx,
   );
   const translationMd = parseTranslationMd(
     translationBody,

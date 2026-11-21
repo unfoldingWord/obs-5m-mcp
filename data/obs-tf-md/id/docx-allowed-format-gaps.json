@@ -1,9 +1,9 @@
 {
-  "note": "Reviewed source gaps — convert:id:docx may deviate from the English skeleton only for these stories/checks.",
+  "note": "Reviewed source gaps — convert:id:docx may deviate from the English skeleton only for these stories/checks. Entries with empty checks only document a deliberate converter choice.",
   "stories": {
     "14": {
-      "checks": ["missingJournal", "subtitleNotStoryTitle"],
-      "reason": "Fuente sin 4.1 Refleksi Jurnal (el inglés 14 tampoco tiene lista de diario); 4.2 sale como ![[movement_3_checking]] compartido. Subtítulo: la línea de título del Word dice «Mengembara di Padang Gurun» y el encabezado 0.4 «Mengambara…» (errata de la fuente)."
+      "checks": ["missingJournal"],
+      "reason": "Fuente sin 4.1 Refleksi Jurnal (el inglés 14 tampoco tiene lista de diario); 4.2 sale como ![[movement_3_checking]] compartido. El subtítulo sigue al encabezado 0.4 («Mengambara…», errata de la fuente) como en inglés (subtitle = título del encabezado)."
     },
     "21": {
       "checks": ["frameQuestionMismatch"],
@@ -13,13 +13,9 @@
       "checks": ["discourseCountMismatch"],
       "reason": "El inglés 22 deja la tercera pregunta de discurso en negrita (**How did people respond…**), no #####; aquí las tres salen como ##### (revisión 4, hallazgo 8)."
     },
-    "27": {
-      "checks": ["literalHashInCommunity"],
-      "reason": "Fuente trae ### literal dentro del cuerpo de comunidad"
-    },
     "32": {
-      "checks": ["metanarrativeTitleVariant", "subtitleNotStoryTitle"],
-      "reason": "Fuente usa Ringkasan Metanarasi. Subtítulo: título del Word «…Pria yang Kerasukan…» y encabezado 0.4 «…Orang yang Kerasukan…» difieren en la fuente."
+      "checks": ["metanarrativeTitleVariant"],
+      "reason": "Fuente usa Ringkasan Metanarasi. El título del Studi Komunitas del Word repite el de la 31 («Kita Bersukacita-Menemukan Sukacita di dalam Penderitaan»; error de copia: el contenido es el estudio de Efesios 6, «Armed for Battle» en inglés). El convertidor añade « (OBS 32)» al ## de la 32 en obs-devotionals-unit-9.md y apunta el marcador de la 32 ahí, para que los anclajes sean únicos; no se inventa un título."
     },
     "33": {
       "checks": ["missingDraftingMarker", "missingJournal", "missingPersonalReflection", "metanarrativeTitleVariant", "oldNumberingTemplate"],
@@ -37,21 +33,13 @@
       "checks": ["discourseFrameTypo"],
       "reason": "Fuente cita frame 43-03 en discurso de historia 44"
     },
-    "45": {
-      "checks": ["subtitleNotStoryTitle"],
-      "reason": "Subtítulo: el título del Word dice «Stefanus and Filipus» (errata «and») y el encabezado 0.4 «Stefanus dan Filipus»; no se corrige el texto."
+    "46": {
+      "checks": [],
+      "reason": "El Word no trae el encabezado «4.1 Refleksi Jurnal» pero sí sus preguntas; el convertidor (ensureJournalSection) añade «### Refleksi Jurnal» para que queden bajo el diario como en inglés. El encabezado lo pone el convertidor, no la fuente."
     },
     "47": {
       "checks": [],
       "reason": "Huecos de fuente rellenados con AI (story-47-missing.md): teológicas + marcador drafting. story-33-missing.md NO se usa (pendiente Abel)."
-    },
-    "48": {
-      "checks": ["subtitleNotStoryTitle"],
-      "reason": "Subtítulo: título del Word «…Mesias yang Dijanjikan» y encabezado 0.4 «…Mesias yang dijanjikan.» (mayúscula y punto) difieren en la fuente."
-    },
-    "50": {
-      "checks": ["subtitleNotStoryTitle"],
-      "reason": "Subtítulo: título del Word «Yesus Datang Kembali» y encabezado 0.4 «Yesus Kembali» difieren en la fuente."
     }
   }
 }

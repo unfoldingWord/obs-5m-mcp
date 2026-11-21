@@ -22,11 +22,13 @@ import {
   convertDocxToObsTfMd,
   extractDocxParagraphTexts,
   findUnplacedParagraphs,
+  pickSharedVariant,
 } from "../src/content/docxToObsTfMd.js";
 import { DOCX_INTENTIONAL_OMISSIONS } from "../src/content/docxIntentionalOmissions.js";
 import {
   applyStory47AiFill,
   buildDevotionalUnitFile,
+  dedupeCommunityAnchor,
   ENGLISH_STORY1_PAGE_BREAK_LANDMARKS,
   loadDevotionalUnitsMap,
   pageBreakLandmarks,
@@ -37,6 +39,7 @@ import { countTranslationTerms } from "../src/content/pdfToObsTfMd.js";
 import {
   loadEnglishSkeleton,
   storyFormatDeviations,
+  unitFileDeviations,
 } from "../src/content/docxFormatCheck.js";
 import {
   buildDcsStructureProfile,
@@ -239,28 +242,9 @@ function skeletonFlags(storyMarkdown: string) {
 
 type SharedTxCandidate = { storyNum: number; content: string };
 
+/** Majority text, preferring the word-equivalent variant with Word emphasis. */
 function pickBestSharedVariant(variants: string[]): string {
-  const groups = new Map<string, string[]>();
-  for (const v of variants) {
-    const norm = v.replace(/\r\n/g, "\n");
-    const list = groups.get(norm) ?? [];
-    list.push(norm);
-    groups.set(norm, list);
-  }
-  let best: string | null = null;
-  let bestCount = -1;
-  let bestLen = -1;
-  for (const [text, list] of groups) {
-    if (
-      list.length > bestCount ||
-      (list.length === bestCount && text.length > bestLen)
-    ) {
-      best = text;
-      bestCount = list.length;
-      bestLen = text.length;
-    }
-  }
-  return best ?? variants[0]!;
+  return pickSharedVariant(variants);
 }
 
 function normalizeTxWords(text: string): string[] {
@@ -449,6 +433,8 @@ async function main() {
 
   /** storyNum → Community Study section markdown for unit assembly */
   const communityByStory = new Map<number, string>();
+  /** `Studi Komunitas: …` anchor → story that owns it (unique per unit). */
+  const anchorOwners = new Map<string, number>();
 
   if (storyFilter) {
     try {
@@ -582,7 +568,23 @@ async function main() {
     });
     let storyMarkdown = converted.storyMarkdown;
     let transclusions = converted.transclusions;
-    if (converted.communityStudyMarkdown) {
+    if (converted.communityStudyMarkdown && converted.communityStudyAnchor) {
+      // Unique `##` anchors per unit file (32 repeats 31's study title)
+      const unique = dedupeCommunityAnchor({
+        storyNum,
+        anchor: converted.communityStudyAnchor,
+        sectionMarkdown: converted.communityStudyMarkdown,
+        storyMarkdown,
+        seen: anchorOwners,
+      });
+      if (unique.anchor !== converted.communityStudyAnchor) {
+        console.warn(
+          `Story ${storyNum}: study title repeats story ${anchorOwners.get(converted.communityStudyAnchor)}'s; anchor → "${unique.anchor}"`,
+        );
+      }
+      storyMarkdown = unique.storyMarkdown;
+      communityByStory.set(storyNum, unique.sectionMarkdown);
+    } else if (converted.communityStudyMarkdown) {
       communityByStory.set(storyNum, converted.communityStudyMarkdown);
     }
 
@@ -842,6 +844,14 @@ async function main() {
     await writeFile(path.join(TRANS_DIR, fileName), content, "utf8");
     bundle.transclusions[fileName] = content;
     devotionalsWritten.push(fileName);
+    const unitDevs = unitFileDeviations(content);
+    if (unitDevs.length) {
+      unexplainedFormat.push({
+        story: `unit-${entry.unit}`,
+        deviations: unitDevs,
+        allDeviations: unitDevs,
+      });
+    }
     console.log(
       `Wrote ${fileName} (${sections.length} Community Study section(s))`,
     );

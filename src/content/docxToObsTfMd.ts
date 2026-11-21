@@ -250,6 +250,15 @@ const MAJOR_TITLE_START_RE =
  * (old 0–6 packs, unnumbered chrome, "Pengecekan Tim", etc.).
  */
 export function canonicalSectionIdFromTitle(text: string): string | null {
+  const id = canonicalIdFromTitleText(text);
+  // A dotted source number never names a major section: the study step
+  // "1.4 Refleksi Pribadi (5–10 menit)" (story 21) is not "4 Refleksi Pribadi".
+  const num = /^\s*(?:#{1,9}\s*)?(\d+(?:\.\d+)?)\s/.exec(text)?.[1];
+  if (id && num?.includes(".") && !id.includes(".")) return null;
+  return id;
+}
+
+function canonicalIdFromTitleText(text: string): string | null {
   const t = text
     .trim()
     .replace(/^#{1,9}\s*/, "")
@@ -491,8 +500,10 @@ function wItalicIsOn(tagXml: string): boolean {
  */
 function paragraphRichText(pXml: string): string {
   let out = "";
-  let openBold = false;
-  let openItalic = false;
+  // Open emphasis marks, outermost first ("**" bold, "*" italic). Closing a
+  // mark closes only what was opened inside it, so an italic sentence with a
+  // bold term stays `*… **term** …*` (one italic span).
+  const stack: string[] = [];
   // Whitespace at a run edge is held back so emphasis marks hug the words
   // (`**term.** guidance`, never `**term. **guidance`).
   let pendingWs = "";
@@ -501,38 +512,23 @@ function paragraphRichText(pXml: string): string {
     pendingWs = "";
   };
   const closeMarks = () => {
-    if (openItalic) {
-      out += "*";
-      openItalic = false;
-    }
-    if (openBold) {
-      out += "**";
-      openBold = false;
-    }
+    while (stack.length) out += stack.pop();
     flushWs();
   };
   const setMarks = (wantBold: boolean, wantItalic: boolean) => {
-    if (openItalic && !wantItalic) {
-      out += "*";
-      openItalic = false;
-    }
-    if (openBold && !wantBold) {
-      // Closing bold also closes italic nested inside it
-      if (openItalic) {
-        out += "*";
-        openItalic = false;
-      }
-      out += "**";
-      openBold = false;
+    const want = (mark: string) => (mark === "**" ? wantBold : wantItalic);
+    const firstUnwanted = stack.findIndex((m) => !want(m));
+    if (firstUnwanted >= 0) {
+      while (stack.length > firstUnwanted) out += stack.pop();
     }
     flushWs();
-    if (wantBold && !openBold) {
+    if (wantBold && !stack.includes("**")) {
       out += "**";
-      openBold = true;
+      stack.push("**");
     }
-    if (wantItalic && !openItalic) {
+    if (wantItalic && !stack.includes("*")) {
       out += "*";
-      openItalic = true;
+      stack.push("*");
     }
   };
 
@@ -732,6 +728,10 @@ export function extractDocxPlainText(
     ) {
       level = null;
     }
+    // Community study: Word marks verses / sentence frames only by a block
+    // indent on both sides; English writes those as `>` quotes.
+    const blockQuote =
+      currentSection === "1" && !numPr && level == null && hasBlockIndent(block);
     // Soft breaks inside a paragraph become separate logical lines
     let afterFrameId = false;
     for (const chunk of texts.split(/\n/)) {
@@ -759,7 +759,9 @@ export function extractDocxPlainText(
       );
       for (const line of emitted) {
         if (line) {
-          lines.push(line);
+          lines.push(
+            blockQuote && !/^#{1,9}\s/.test(line) ? `> ${line}` : line,
+          );
           if (/^\d{2}-\d{2}$/.test(line)) afterFrameId = true;
           // Headings separate lists — avoid carrying a numId across sections
           // when Word reuses ids (or when tests share one id).
@@ -773,6 +775,36 @@ export function extractDocxPlainText(
     }
   }
   return ensureJournalSection(lines.join("\n") + "\n");
+}
+
+/**
+ * Block indent used for quotes: `<w:ind w:left="480" w:right="480"/>` or a
+ * left-only indent (`w:left="1440" w:firstLine="0"`), never a hanging
+ * (list) indent.
+ */
+function hasBlockIndent(pXml: string): boolean {
+  const pPr = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/.exec(pXml)?.[1] ?? "";
+  const ind = /<w:ind\b([^>]*)\/>/.exec(pPr)?.[1] ?? "";
+  const val = (name: string) =>
+    Number.parseInt(new RegExp(`w:${name}="(-?\\d+)"`).exec(ind)?.[1] ?? "0", 10);
+  if (val("hanging") > 0) return false;
+  const left = val("left") || val("start");
+  if (left >= 480) return true;
+  if (left >= 360) {
+    // Small indents are also used on instructions (47 "Ayat di bawah ini…"):
+    // only verses (leading verse number / quote mark / `Kitab 1:2` ending)
+    // and open sentence frames (`…` / `...`) count as quotes there.
+    const text = normalizeCoverageText(paragraphVisibleText(pXml));
+    return (
+      /^(?:\d+(?::\d+)?\s|[“"])/.test(text) ||
+      /\d+\s*:\s*\d+[\d\-–,.\s]*$/.test(text) ||
+      /(?:\.\.\.|…)$/.test(text)
+    );
+  }
+  // Sentence frames indented by a first-line indent or a leading tab (45)
+  if (val("firstLine") >= 720) return true;
+  const body = pXml.replace(/<w:pPr\b[\s\S]*?<\/w:pPr>/, "");
+  return /^(?:(?!<w:t\b)[\s\S])*?<w:tab\/>/.test(body);
 }
 
 /** Section/activity headings that must stay headings even inside 2.1/2.2. */
@@ -829,7 +861,9 @@ export function docxStoryTitle(docxBytes: Uint8Array): string | null {
       break;
     }
   }
-  return headerLine || fromStoryHeading;
+  // English `subtitle:` always equals the `### Open Bible Story: …` title, so
+  // the 0.4 heading wins; the header line is only a fallback (review 5).
+  return fromStoryHeading || headerLine;
 }
 
 /** Known shared-section subheadings (English `####` positions). */
@@ -871,9 +905,80 @@ export function normalizeSharedTransclusion(md: string): string {
     if (label) {
       return `**${label[1]}**: ${t.slice(label[0].length)}`;
     }
+    // English: "**Example Sentences That Help…**" is its own paragraph
+    const example = /^\*\*(Contoh Kalimat[^*]*?)\.?\*\*\.?\s+(\S.*)$/.exec(t);
+    if (example) return `**${example[1]}**\n${example[2]}`;
+    // `*…anda*.` → `*…anda.*` (period inside the italic sentence)
+    if (/^\*[^*]/.test(t) && /[^*]\*\.$/.test(t)) {
+      return `${t.slice(0, -2)}.*`;
+    }
+    // The Word text starts this instruction with a literal "*" (stripped as
+    // a dangling mark); English shows it italic like the two before it.
+    if (/^Perbarui keputusan penerjemahan\b[^*]*$/.test(t)) return `*${t}*`;
     return line;
   });
   return `${spaceMarkdownBlocks(out.join("\n")).trim()}\n`;
+}
+
+/** Emphasis spans: bold pairs + italic pairs (each counts once). */
+function formatScore(md: string): number {
+  const bold = (md.match(/\*\*/g) ?? []).length / 2;
+  const italic = (md.replace(/\*\*/g, "").match(/\*/g) ?? []).length / 2;
+  return bold + italic;
+}
+
+function wordKey(md: string): string[] {
+  return md
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/** Dice similarity on word bags (formatting marks ignored). */
+export function wordDice(a: string, b: string): number {
+  const ta = wordKey(a);
+  const tb = wordKey(b);
+  if (!ta.length && !tb.length) return 1;
+  const bag = new Map<string, number>();
+  for (const w of ta) bag.set(w, (bag.get(w) ?? 0) + 1);
+  let inter = 0;
+  for (const w of tb) {
+    const n = bag.get(w) ?? 0;
+    if (n > 0) {
+      inter += 1;
+      bag.set(w, n - 1);
+    }
+  }
+  return (2 * inter) / (ta.length + tb.length);
+}
+
+/**
+ * Shared transclusion text from the per-story variants: the majority text,
+ * then — among variants with the same words (Dice ≥ 0.99) — the one that
+ * kept the most Word emphasis (bold terms / italic instructions like
+ * English). Story 1's Word file lost the bold that stories 2 and 30 keep.
+ */
+export function pickSharedVariant(variants: string[]): string {
+  const norm = variants.map((v) => v.replace(/\r\n/g, "\n"));
+  const counts = new Map<string, number>();
+  for (const v of norm) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let majority = norm[0]!;
+  for (const [text, n] of counts) {
+    const best = counts.get(majority)!;
+    if (n > best || (n === best && text.length > majority.length)) {
+      majority = text;
+    }
+  }
+  let pick = majority;
+  for (const [v, n] of counts) {
+    if (wordDice(v, majority) < 0.99) continue;
+    const better =
+      formatScore(v) > formatScore(pick) ||
+      (formatScore(v) === formatScore(pick) && n > counts.get(pick)!);
+    if (better) pick = v;
+  }
+  return pick;
 }
 
 function findMissingHeadings(

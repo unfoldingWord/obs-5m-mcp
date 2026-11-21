@@ -68,6 +68,81 @@ export function discourseQuestionCount(md: string): number {
   return [...block.matchAll(/^##### /gm)].length;
 }
 
+function sectionLines(md: string, startRe: RegExp, endRe: RegExp): string[] | null {
+  const lines = md.split("\n");
+  const start = lines.findIndex((l) => startRe.test(l));
+  if (start < 0) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (endRe.test(lines[i]!)) {
+      end = i;
+      break;
+    }
+  }
+  return lines.slice(start, end);
+}
+
+/** English en_obs-tf line format of the observation / translation blocks. */
+export function questionLinesLikeEnglish(md: string): boolean {
+  const blocks: Array<[string[] | null, boolean]> = [
+    [
+      sectionLines(
+        md,
+        /^###\s+Pertanyaan[- ]*Pertanyaan\s+(?:Observasi|Pengamatan)/i,
+        /^(?:#{1,3}\s|<!--)/,
+      ),
+      true,
+    ],
+    [
+      sectionLines(
+        md,
+        /^###\s+Pertanyaan[- ]*Pertanyaan\s+(?:Penerjemahan|Terjemahan)/i,
+        /^(?:#{1,3}\s|<!--)/,
+      ),
+      false,
+    ],
+  ];
+  for (const [lines, observation] of blocks) {
+    if (!lines) continue;
+    if (!(lines[1] ?? "").trim()) return false; // heading then its intro
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i]!;
+      const prev = lines[i - 1]!;
+      if (/^####\s/.test(line)) {
+        if (!/^#### \d{2}-\d{2}  $/.test(line)) return false;
+        if (!(lines[i + 1] ?? "").trim()) return false;
+        continue;
+      }
+      if (!line.trim()) continue;
+      const pairStart = /^#### /.test(prev) || !prev.trim();
+      if (observation && pairStart) {
+        if (!/\S  $/.test(line)) return false;
+      } else if (/\s$/.test(line)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Unit-file deviations (obs-devotionals-unit-N.md) from the English shape. */
+export function unitFileDeviations(md: string): string[] {
+  const d: string[] = [];
+  const text = md.replace(/\r\n/g, "\n");
+  const h2 = [...text.matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1]!);
+  if (new Set(h2).size !== h2.length) d.push("duplicateH2");
+  if (h2.some((t) => !/^Studi Komunitas:/.test(t))) d.push("strayH2");
+  // A whole paragraph turned into a heading (`### Title (5 menit) Setelah…`)
+  if (/^###[ \t]+[^\n]*\)[ \t]+\p{Lu}[^\n]{40,}$/mu.test(text)) {
+    d.push("paragraphAsHeading");
+  }
+  // Study step left as a bold list item instead of `###`
+  if (/^\d+\.[ \t]+\*\*[^*\n]*\([ \t]*\d[^)\n]*\)[ \t]*\*\*[ \t]*$/m.test(text)) {
+    d.push("studyStepAsList");
+  }
+  return d;
+}
+
 const BIBLE_REF_RE =
   /^\*(?:Sebuah\s+)?(?:Cerita|Kisah)\s+Alkitab\s+dari:\s+[^*\s][^*]*[^*\s]\*$/i;
 
@@ -147,7 +222,12 @@ export function storyFormatDeviations(
     }
   }
 
-  // 6. Empty headings (e.g. `#### 23-08` followed directly by another heading
+  // 6. Observation / translation line format exactly as English:
+  //    `### …` then its intro, `#### NN-NN  ` (two trailing spaces) followed
+  //    directly by text, observation questions ending in two spaces.
+  if (!questionLinesLikeEnglish(text)) d.push("questionLineFormat");
+
+  // 7. Empty headings (e.g. `#### 23-08` followed directly by another heading
   //    inside the question sections is fine; a heading with no text is not).
   if (/^#{1,9}\s*$/m.test(text)) d.push("emptyHeading");
 

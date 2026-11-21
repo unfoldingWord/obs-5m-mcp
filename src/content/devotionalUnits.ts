@@ -74,23 +74,42 @@ export function formatCommunityStudyBody(body: string): string {
     }
     if (/^#{1,6}\s+/.test(t)) {
       metaDone = true;
-      out.push(t.replace(/^#{1,6}\s+/, (h) => h)); // keep level as given
-      // normalize activity headings already ### from converter
+      // Source with a literal `###` before a whole paragraph (story 27):
+      // `### Berdoa kepada Allah (5 menit) Setelah…` → heading + paragraph.
+      const glued = /^(#{1,6}\s+[^\n]*?\(\s*\d[^)]*\))\s+(\p{Lu}[^\n]{20,})$/u.exec(t);
+      if (glued) {
+        out.push(glued[1]!, glued[2]!);
+        continue;
+      }
+      out.push(t); // keep level as given (activity ### from the converter)
       continue;
     }
 
     if (!metaDone && metaCount < 3) {
-      const meta = t.match(
-        /^(?:\d+\.\s*)?(?:\*\*)?(Pokok Pikiran Utama|Ayat(?:-ayat)? [Kk]unci|Key Passage|Sesi Utama|Main Session)(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.+)$/i,
+      // Bold may cover only part of the label (`Pokok Pikiran **Utama:**`)
+      const plain = t.replace(/\*\*/g, "");
+      const meta = plain.match(
+        /^(?:\d+\.\s*|[•·▪]\s*)?(Pokok Pikiran Utama|Gagasan Utama|Ayat(?:-ayat)? [Kk]unci|Key Passage|Sesi Utama|Main Session)\s*:?\s*(.+)$/i,
       );
       if (meta) {
         const label = meta[1]!.replace(/\s+/g, " ").trim();
-        const value = meta[2]!.replace(/\*\*/g, "").trim();
+        const value = meta[2]!.trim();
         out.push(`- **${label}**: ${value}`);
         metaCount++;
         if (metaCount >= 3) metaDone = true;
         continue;
       }
+    }
+
+    // Study step written as a bold (numbered) paragraph → `###` like English
+    const step =
+      /^(?:\d+\.\s+)?\*\*\s*(?:\d+(?:\.\d+)?\s+)?([^*]+?\(\s*\d[^)]*\)(?:\s*\([^)]*\))?)\s*\*\*\s*$/.exec(
+        t,
+      );
+    if (step) {
+      metaDone = true;
+      out.push(`### ${step[1]!.trim()}`);
+      continue;
     }
 
     // Scripture-like quotes → blockquote (English devotionals use >)
@@ -158,6 +177,45 @@ export function buildCommunityStudySection(
   const formatted = formatCommunityStudyBody(body);
   const markdown = `## ${anchorTitle}\n\n${formatted}\n`;
   return { anchorTitle, markdown };
+}
+
+/**
+ * Unit files need unique `## Studi Komunitas: …` anchors. When a Word file
+ * repeats another story's study title (32 reuses 31's; the content is a
+ * different study), suffix ` (OBS N)` to the later story's heading and
+ * point its marker there. Deterministic: stories are processed in order.
+ */
+export function dedupeCommunityAnchor(options: {
+  storyNum: number;
+  anchor: string;
+  sectionMarkdown: string;
+  storyMarkdown: string;
+  /** anchor → story that owns it (updated in place) */
+  seen: Map<string, number>;
+}): { anchor: string; sectionMarkdown: string; storyMarkdown: string } {
+  const { storyNum, anchor, seen } = options;
+  const owner = seen.get(anchor);
+  if (owner === undefined || owner === storyNum) {
+    seen.set(anchor, storyNum);
+    return {
+      anchor,
+      sectionMarkdown: options.sectionMarkdown,
+      storyMarkdown: options.storyMarkdown,
+    };
+  }
+  const unique = `${anchor} (OBS ${storyNum})`;
+  seen.set(unique, storyNum);
+  return {
+    anchor: unique,
+    sectionMarkdown: options.sectionMarkdown.replace(
+      `## ${anchor}`,
+      `## ${unique}`,
+    ),
+    storyMarkdown: options.storyMarkdown.replace(
+      `#${anchor}]]`,
+      `#${unique}]]`,
+    ),
+  };
 }
 
 export function communityStudyTransclusionLink(

@@ -10,12 +10,16 @@ import { zipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
 import { describe, expect, it } from "vitest";
 import {
+  canonicalSectionIdFromTitle,
   convertDocxToObsTfMd,
   extractDocxPlainText,
+  normalizeSharedTransclusion,
+  pickSharedVariant,
 } from "../../src/content/docxToObsTfMd.js";
 import {
   buildCommunityStudySection,
   buildDevotionalUnitFile,
+  dedupeCommunityAnchor,
   pageBreakLandmarks,
 } from "../../src/content/devotionalUnits.js";
 import { yamlScalar } from "../../src/content/pdfToObsTfMd.js";
@@ -23,6 +27,7 @@ import {
   frontMatterOf,
   loadEnglishSkeleton,
   storyFormatDeviations,
+  unitFileDeviations,
 } from "../../src/content/docxFormatCheck.js";
 
 const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -46,15 +51,18 @@ function runXml(r: Run): string {
 /** Paragraph with optional style, numbering and rich runs. */
 function p(
   runs: Run | Run[],
-  opts: { style?: string; num?: string; image?: boolean } = {},
+  opts: { style?: string; num?: string; image?: boolean; quote?: boolean } = {},
 ): string {
   const list = Array.isArray(runs) ? runs : [runs];
   const pPr =
-    opts.style || opts.num
+    opts.style || opts.num || opts.quote
       ? `<w:pPr>${opts.style ? `<w:pStyle w:val="${opts.style}"/>` : ""}${
           opts.num
             ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${opts.num}"/></w:numPr>`
             : ""
+        }${
+          // Word block indent (both sides) = English `>` quote
+          opts.quote ? `<w:ind w:left="480" w:right="480" w:firstLine="0"/>` : ""
         }</w:pPr>`
       : "";
   const img = opts.image
@@ -85,6 +93,7 @@ interface StoryParts {
   discourse?: string[];
   theological?: string[];
   tail?: string[];
+  storyTitle?: string;
 }
 
 const DEFAULT_TAIL = [
@@ -118,7 +127,7 @@ function story(parts: StoryParts = {}): string[] {
     p("Ayat iman. Roma 5:12"),
     h("0.3 Rangkuman Metanarasi", 3),
     p("Allah menciptakan segala sesuatu."),
-    h("0.4 Cerita Alkitab Terbuka: Dosa Memasuki Dunia", 3),
+    h(`0.4 Cerita Alkitab Terbuka: ${parts.storyTitle ?? "Dosa Memasuki Dunia"}`, 3),
     ...(parts.frames ?? [
       p("02-01"),
       p("Adam dan istrinya sangat bahagia."),
@@ -216,6 +225,7 @@ describe("rev-4 #1 front matter is always valid YAML", () => {
           p("Cerita Alkitab Terbuka", { style: "Title" }),
           p("Dosa: Memasuki Dunia", { style: "Subtitle" }),
         ],
+        storyTitle: "Dosa: Memasuki Dunia",
       }),
     );
     const fm = parseYaml(frontMatterOf(storyMarkdown)) as Record<string, unknown>;
@@ -467,7 +477,8 @@ describe("rev-4 #5 shared ministry/missional transclusions keep English structur
     expect(m4).toMatch(/membangun\.\n\n\*\*Persiapan Pelayanan\*\*/);
     expect(m4).toMatch(/\n\n#### Mencatat Umpan Balik\nDiskusikanlah/);
     // Lone unclosed `*` stays stripped (review 3 fix kept)
-    expect(m4).toMatch(/^Perbarui keputusan/m);
+    // Lone unclosed `*` never leaks; the instruction is italic like English
+    expect(m4).toMatch(/^\*Perbarui keputusan penerjemahan Anda\.\*$/m);
     expect(m4).not.toMatch(/^\*Membuat/m);
   });
 
@@ -750,4 +761,254 @@ describeReal("rev-4 all incoming stories (front matter + format check)", () => {
       expect(devs.filter((c) => !expected.includes(c)), `story ${n}`).toEqual([]);
     }
   }, 60_000);
+});
+
+// ---------------------------------------------------------------------------
+// T-081 review 5 (third export review)
+// ---------------------------------------------------------------------------
+
+describe("rev-5 #1 observation/translation lines match English exactly", () => {
+  it("`#### NN-NN  `, no blank after it, questions end with two spaces", () => {
+    const { storyMarkdown } = convert(story());
+    expect(storyMarkdown).toMatch(
+      /^### Pertanyaan-Pertanyaan Observasi\n[^\n#]/m,
+    );
+    expect(storyMarkdown).toContain(
+      "#### 02-01  \nBagaimana keadaan Adam?  \nAdam bahagia.\n\n#### 02-02  \nBagaimana ular itu?  \nUlar itu licik.\n",
+    );
+    expect(storyMarkdown).toMatch(
+      /^### Pertanyaan-Pertanyaan Penerjemahan\n[^\n#]/m,
+    );
+    expect(storyMarkdown).toMatch(/#### 02-01  \n\*\*bahagia\.\*\* Adam bahagia\./);
+    expect(
+      storyFormatDeviations(storyMarkdown, {}).filter((c) =>
+        c.startsWith("questionLine"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("the format check fails on the old shape", () => {
+    const { storyMarkdown } = convert(story());
+    const old = storyMarkdown
+      .replace(/^(#### \d{2}-\d{2})  \n/gm, "$1\n\n")
+      .replace(/\?  $/gm, "?");
+    expect(storyFormatDeviations(old, {})).toContain("questionLineFormat");
+  });
+});
+
+describe("rev-5 #2 numbered study steps never become major sections", () => {
+  it("`1.4 Refleksi Pribadi (5–10 menit)` stays a ### activity (story 21)", () => {
+    expect(
+      canonicalSectionIdFromTitle("1.4 Refleksi Pribadi (5–10 menit)"),
+    ).toBeNull();
+    const { storyMarkdown, communityStudyMarkdown } = convert(
+      story({
+        community: [
+          h("1.1 Mengucapkan Ayat Pengakuan Iman (3-5 menit)", 3),
+          p("Ayat di bawah ini merangkum pengajaran."),
+          h("1.4 Refleksi Pribadi (5–10 menit)", 3),
+          p("Renungkanlah pengampunan Allah."),
+          h("1.5 Berdoa kepada Allah (5 menit)", 3),
+          p("Berdoalah bersama."),
+        ],
+      }),
+    );
+    expect(communityStudyMarkdown).toMatch(
+      /^### Refleksi Pribadi \(5–10 menit\)\nRenungkanlah/m,
+    );
+    expect(communityStudyMarkdown).toMatch(
+      /^### Berdoa kepada Allah \(5 menit\)$/m,
+    );
+    expect(communityStudyMarkdown).not.toMatch(/^## (?!Studi Komunitas)/m);
+    expect(storyMarkdown).toMatch(/^## Refleksi Pribadi: Mengikuti Pengajaran/m);
+  });
+});
+
+describe("rev-5 #3 unit files: unique ## anchors", () => {
+  it("a repeated study title gets a documented (OBS N) suffix in section and marker", () => {
+    const seen = new Map<string, number>([
+      ["Studi Komunitas: Kita Bersukacita", 31],
+    ]);
+    const out = dedupeCommunityAnchor({
+      storyNum: 32,
+      anchor: "Studi Komunitas: Kita Bersukacita",
+      sectionMarkdown: "## Studi Komunitas: Kita Bersukacita\n\nIsi.\n",
+      storyMarkdown:
+        "x\n![[obs-devotionals-unit-9#Studi Komunitas: Kita Bersukacita]]\ny\n",
+      seen,
+    });
+    expect(out.anchor).toBe("Studi Komunitas: Kita Bersukacita (OBS 32)");
+    expect(out.sectionMarkdown).toMatch(
+      /^## Studi Komunitas: Kita Bersukacita \(OBS 32\)$/m,
+    );
+    expect(out.storyMarkdown).toContain(
+      "![[obs-devotionals-unit-9#Studi Komunitas: Kita Bersukacita (OBS 32)]]",
+    );
+    const first = dedupeCommunityAnchor({
+      storyNum: 33,
+      anchor: "Studi Komunitas: Lain",
+      sectionMarkdown: "## Studi Komunitas: Lain\n",
+      storyMarkdown: "",
+      seen,
+    });
+    expect(first.anchor).toBe("Studi Komunitas: Lain");
+  });
+
+  it("the unit checker flags duplicate/stray ##, paragraph headings and bold list steps", () => {
+    const bad = [
+      "# Unit 9: X",
+      "",
+      "## Studi Komunitas: A",
+      "",
+      "### Berdoa kepada Allah (5 menit) Setelah membagikan pemikiran Anda tentang apa artinya mengikut Yesus dengan kata-kata Anda sendiri, berdoalah bersama.",
+      "",
+      "1. **Mengucapkan Ayat Pengakuan Iman (3-5 menit)**",
+      "",
+      "## 4 Refleksi Pribadi (5–10 menit)",
+      "",
+      "## Studi Komunitas: A",
+      "",
+    ].join("\n");
+    expect(unitFileDeviations(bad)).toEqual(
+      expect.arrayContaining([
+        "duplicateH2",
+        "strayH2",
+        "paragraphAsHeading",
+        "studyStepAsList",
+      ]),
+    );
+    expect(
+      unitFileDeviations(
+        "# Unit 3: X\n\n## Studi Komunitas: A\n\n### Langkah (5 menit)\nIsi.\n",
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("rev-5 #4/#5 study shape (### steps, - bullets)", () => {
+  it("splits a literal `### Title (5 menit) Paragraph…` (story 27)", () => {
+    const { markdown } = buildCommunityStudySection(
+      "T",
+      "### Berdoa kepada Allah (5 menit) Setelah membagikan pemikiran Anda, berdoalah bersama.",
+    );
+    expect(markdown).toMatch(
+      /^### Berdoa kepada Allah \(5 menit\)\nSetelah membagikan pemikiran Anda, berdoalah bersama\.$/m,
+    );
+  });
+
+  it("bold numbered steps become ### and Key Idea variants become - bullets", () => {
+    const { markdown } = buildCommunityStudySection(
+      "T",
+      [
+        "1. Pokok Pikiran **Utama:** mengalami sukacita",
+        "2. **Ayat Kunci:** Roma 5:1-5",
+        "3. **Sesi Utama:** OBS 31 (Yesus Berjalan di Atas Air)",
+        "1. **Mengucapkan Ayat Pengakuan Iman (3-5 menit)**",
+        "Ayat di bawah ini merangkum ajaran.",
+        "2. **Baca Bagian Tersebut (5 menit)**",
+        "Ada begitu banyak hal.",
+      ].join("\n"),
+    );
+    expect(markdown).toContain(
+      "- **Pokok Pikiran Utama**: mengalami sukacita\n- **Ayat Kunci**: Roma 5:1-5\n- **Sesi Utama**: OBS 31 (Yesus Berjalan di Atas Air)\n\n### Mengucapkan Ayat Pengakuan Iman (3-5 menit)\nAyat di bawah ini",
+    );
+    expect(markdown).toMatch(/^### Baca Bagian Tersebut \(5 menit\)\nAda begitu/m);
+    // Story 17: literal "• " bullets in the Word text
+    expect(
+      buildCommunityStudySection("T", "• Ayat Kunci: Efesus 4: 17-24").markdown,
+    ).toContain("- **Ayat Kunci**: Efesus 4: 17-24");
+    const g = buildCommunityStudySection(
+      "T",
+      "1. **Gagasan Utama:** mendasarkan hidup kita\n2. **Ayat-ayat kunci:** Yakobus 3:13-18",
+    ).markdown;
+    expect(g).toContain(
+      "- **Gagasan Utama**: mendasarkan hidup kita\n- **Ayat-ayat kunci**: Yakobus 3:13-18",
+    );
+  });
+});
+
+describe("rev-5 #6 Word block indent → > quote in the study", () => {
+  it("indented sentence frames and second verses are quotes; OR is not", () => {
+    const { communityStudyMarkdown } = convert(
+      story({
+        community: [
+          h("1.1 Mengucapkan Ayat Pengakuan Iman (3-5 menit)", 3),
+          p("Ayat di bawah ini merangkum pengajaran."),
+          p("Akulah pokok anggur dan kamulah ranting-rantingnya.", {
+            quote: true,
+          }),
+          p("ATAU"),
+          p("Kami telah berdoa supaya kamu berbuah.", { quote: true }),
+          h("1.2 Mengamati Dunia (5-10 menit)", 3),
+          p("Dunia telah sangat terpengaruh oleh dosa."),
+          p(
+            "Ketika saya berpikir tentang dunia, saya melihat bahwa dosa telah menyebabkan ...",
+            { quote: true },
+          ),
+        ],
+      }),
+    );
+    expect(communityStudyMarkdown).toMatch(/^> Akulah pokok anggur/m);
+    expect(communityStudyMarkdown).toMatch(/\n\nATAU\n\n> Kami telah berdoa/);
+    expect(communityStudyMarkdown).toMatch(/^> Ketika saya berpikir tentang dunia/m);
+    expect(communityStudyMarkdown).not.toMatch(/^> Ayat di bawah/m);
+  });
+});
+
+describe("rev-5 #7 shared sections keep Word emphasis", () => {
+  it("italic around bold keeps one italic span", () => {
+    const plain = extractDocxPlainText(
+      docx([
+        p([
+          { t: "Diskusikanlah ", i: true },
+          { t: "Pertanyaan Pemeriksaan", i: true, b: true },
+          { t: " dengan komunitas.", i: true },
+        ]),
+      ]),
+    );
+    expect(plain.trim()).toBe(
+      "*Diskusikanlah **Pertanyaan Pemeriksaan** dengan komunitas.*",
+    );
+  });
+
+  it("picks the most formatted variant among word-equivalent ones", () => {
+    const plainV = "## A\nAnda dapat menggunakan Pertanyaan Penerjemahan.\n";
+    const richV = "## A\nAnda dapat menggunakan **Pertanyaan Penerjemahan**.\n";
+    const other = "## A\nTeks yang sama sekali berbeda di sini.\n";
+    expect(pickSharedVariant([plainV, plainV, plainV, richV, other])).toBe(
+      richV,
+    );
+    expect(pickSharedVariant([plainV, plainV, other])).toBe(plainV);
+  });
+});
+
+describe("rev-5 #8 minor", () => {
+  it("movement_3: example label on its own line, period inside italics", () => {
+    const md = normalizeSharedTransclusion(
+      [
+        "### Pemeriksaan Tim",
+        "*Gunakan pertanyaan berikut untuk memeriksa naskah awal terjemahan anda*.",
+        "**Contoh Kalimat yang Membantu Menjelaskan Keputusan Penerjemahan Anda.** Gunakan contoh kalimat berikut ini:",
+      ].join("\n"),
+    );
+    expect(md).toContain(
+      "*Gunakan pertanyaan berikut untuk memeriksa naskah awal terjemahan anda.*",
+    );
+    expect(md).toContain(
+      "**Contoh Kalimat yang Membantu Menjelaskan Keputusan Penerjemahan Anda**\n\nGunakan contoh kalimat berikut ini:",
+    );
+  });
+
+  it("subtitle follows the story heading when the Word title line differs (45)", () => {
+    const { storyMarkdown } = convert(
+      story({
+        header: [
+          p("Cerita Alkitab Terbuka", { style: "Title" }),
+          p("Dosa Memasuki Dunia and Typo", { style: "Subtitle" }),
+        ],
+      }),
+    );
+    const fm = parseYaml(frontMatterOf(storyMarkdown)) as Record<string, unknown>;
+    expect(fm.subtitle).toBe("Dosa Memasuki Dunia");
+  });
 });
