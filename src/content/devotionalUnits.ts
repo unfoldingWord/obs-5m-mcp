@@ -117,8 +117,11 @@ export function formatCommunityStudyBody(body: string): string {
       !t.startsWith(">") &&
       !t.startsWith("- ") &&
       !/^\d+\.\s+/.test(t) &&
+      // Only a verse: opens with a quote mark or ENDS with its reference
+      // ("… Yohanes 15:5"). A book name inside an instruction ("Allah selalu
+      // memenuhi janji…", story 3) is not a quote.
       (/^[“"]/.test(t) ||
-        /\b(?:Kejadian|Keluaran|Imamat|Bilangan|Ulangan|Yesaya|Wahyu|Mazmur|Yohanes|Matius|Markus|Lukas|Kisah|Roma|Korintus|Galatia|Efesus|Filipi|Kolose|Tesalonika|Timotius|Ibrani|Yakobus|Petrus|Yudas)\b/i.test(
+        /\b(?:Kejadian|Keluaran|Imamat|Bilangan|Ulangan|Yosua|Samuel|Raja-raja|Yesaya|Yeremia|Wahyu|Mazmur|Yohanes|Matius|Markus|Lukas|Kisah Para Rasul|Roma|Korintus|Galatia|Efesus|Filipi|Kolose|Tesalonika|Timotius|Ibrani|Yakobus|Petrus|Yudas)\s+\d+\s*:\s*\d+[\d\s\-–,.:;]*\.?\)?$/i.test(
           t,
         )) &&
       t.length > 40
@@ -382,5 +385,11 @@ export function applyStory47AiFill(options: {
   }
 
   story = story.replace(/\n{3,}/g, "\n\n").replace(/\n+$/, "\n");
+  // English: `### Theological Questions  ` (hard break) directly followed by
+  // its intro; the AI comment on the heading stays as it is.
+  story = story.replace(
+    /^(###\s+Pertanyaan[- ]*pertanyaan\s+Teologis[^\n]*?)[ \t]*\n\n(?=\S)/im,
+    "$1  \n",
+  );
   return { storyMarkdown: story, transclusions: tx };
 }

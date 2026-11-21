@@ -491,7 +491,7 @@ function parseObservationMd(
         ? (matches[i + 1]!.index ?? section.length)
         : section.length;
     const body = section.slice(start, end).trim();
-    const qa = pairQuestionsAnswers(body);
+    const qa = docx ? pairDocxQuestionsAnswers(body) : pairQuestionsAnswers(body);
     if (docx) parts.push(`#### ${id}  `);
     else parts.push(`#### ${id}`, "");
     if (!qa.length && body) {
@@ -569,6 +569,39 @@ function pairQuestionsAnswers(
   return items;
 }
 
+/**
+ * Docx observation Q&A: one Word paragraph per line, so lines are never
+ * soft-joined (story 40: an answer without a final period swallowed the next
+ * question). `Question?Answer` glued without a space is split.
+ */
+function pairDocxQuestionsAnswers(
+  body: string,
+): Array<{ question: string; answer: string }> {
+  const lines = body
+    .replace(/\r\n/g, "\n")
+    .replace(/\?(?=\p{Lu})/gu, "?\n")
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const items: Array<{ question: string; answer: string }> = [];
+  let current: { question: string; answer: string } | null = null;
+  for (const line of lines) {
+    if (line.endsWith("?")) {
+      current = { question: line, answer: "" };
+      items.push(current);
+      continue;
+    }
+    const glued = /^(.+\?)\s+(.+)$/u.exec(line);
+    if (!current && glued) {
+      items.push({ question: glued[1]!.trim(), answer: glued[2]!.trim() });
+      continue;
+    }
+    if (!current) continue;
+    current.answer = current.answer ? `${current.answer} ${line}` : line;
+  }
+  return items;
+}
+
 /** Soft-join PDF line wraps; keep breaks after sentence/.?/! terminators. */
 function softJoinParagraphs(body: string): string[] {
   const lines = body
@@ -640,7 +673,8 @@ function parseTranslationMd(
         if (t.guidance) {
           parts.push(`**${t.term.replace(/\*\*/g, "")}** ${t.guidance}`, "");
         } else {
-          parts.push(t.term, "");
+          // Docx: a whole-line item may still be `Term? guidance` (39)
+          parts.push(docx ? boldTranslationTerm(t.term) : t.term, "");
         }
       }
     }
@@ -661,6 +695,8 @@ function docxBoldTermParagraphs(body: string): string[] | null {
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
+  // Frames without any Word bold keep the PDF splitter, which joins a term
+  // line with its guidance lines (13–16).
   if (!lines.some((l) => /^\*\*[^*]/.test(l))) return null;
   const items: string[] = [];
   for (const line of lines) {
@@ -673,7 +709,37 @@ function docxBoldTermParagraphs(body: string): string[] | null {
     // `[B]Allah[/B]. Istilah…` → `**Allah.** Istilah…` (term period inside)
     else items.push(line.replace(/^\*\*([^*]+?)\*\*([.!])(?=\s|$)/, "**$1$2**"));
   }
-  return items;
+  // Every item opens with its bold term, also where Word left it plain
+  // (stories 8, 12, 16, 18, 19, 24 mix bold and plain terms).
+  return items.map(boldTranslationTerm);
+}
+
+/** Guidance sentences addressed to the translator, never a term. */
+const GUIDANCE_LINE =
+  /^(?:Bagaimana\s+(?:Anda|anda|kita|Kita)|Kata-kata apa|Apa kata|Apakah ada kata|Apakah Anda|Gunakan)\b/;
+
+/** `Term. guidance` / `Term? guidance` / `Term! guidance` with a short term. */
+export const TRANSLATION_TERM_INLINE =
+  /^([^.!?*]{1,140}?)([.!?])\s+(\S[\s\S]*)$/u;
+
+/**
+ * `Term. guidance…` → `**Term.** guidance…` (also a quoted question term,
+ * `Mengapa kamu takut? Yesus…` → `**Mengapa kamu takut?** Yesus…`, as English
+ * bolds it). Lines already bold, guidance sentences and periodless lines
+ * (no delimiter to find the term) stay as they are.
+ */
+export function boldTranslationTerm(line: string): string {
+  if (/^\*\*/.test(line) || GUIDANCE_LINE.test(line)) return line;
+  const inline = TRANSLATION_TERM_INLINE.exec(line);
+  if (inline && inline[1]!.trim().split(/\s+/).length <= 12) {
+    return `**${inline[1]!.trim()}${inline[2]}** ${inline[3]}`;
+  }
+  return line;
+}
+
+/** True when a plain Translation Question line has a delimited term left unbolded. */
+export function hasUnboldedTranslationTerm(line: string): boolean {
+  return boldTranslationTerm(line) !== line;
 }
 
 /** Capital words that typically open translation-term guidance (not title case in the term). */
@@ -1029,7 +1095,8 @@ function parseDiscourseDocx(
   const firstQ = paragraphs.findIndex(isDocxDiscourseQuestion);
   const introParas = firstQ >= 0 ? paragraphs.slice(0, firstQ) : paragraphs.slice(0, 1);
   let intro = introParas.join(" ").replace(/\s+/g, " ").trim() || fallbackIntro;
-  const parts: string[] = [heading, "", intro, ""];
+  // English: `### Discourse Questions` directly followed by its intro
+  const parts: string[] = [heading, intro, ""];
   const start = firstQ >= 0 ? firstQ : introParas.length;
   for (let i = start; i < paragraphs.length; i++) {
     const para = paragraphs[i]!;
@@ -1039,11 +1106,12 @@ function parseDiscourseDocx(
         const split = splitDiscourseIntroFromQuestion(q);
         if (split.intro) {
           intro = split.intro;
-          parts[2] = intro;
+          parts[1] = intro;
           q = split.question;
         }
       }
-      parts.push(`##### ${q}`, "");
+      // English: `##### Question` directly followed by its first answer
+      parts.push(`##### ${q}`);
     } else {
       parts.push(para.replace(/^#{4,6}\s+/, ""), "");
     }
@@ -1062,10 +1130,15 @@ function formatTransclusionBody(body: string): string {
     .trim();
 }
 
-function parseNumberedQuestionsMd(section: string, heading: string): string {
+function parseNumberedQuestionsMd(
+  section: string,
+  heading: string,
+  docx = false,
+): string {
   const collapsed = reflow(section);
   const headingLine = heading.startsWith("#") ? heading : `### ${heading}`;
-  const parts: string[] = [headingLine, ""];
+  // Docx/English: `### Theological Questions  ` (hard break) then the intro
+  const parts: string[] = docx ? [`${headingLine.trimEnd()}  `] : [headingLine, ""];
   const items = [
     ...collapsed.matchAll(/(?:^|\s)(\d+)\.\s+(.+?)(?=\s+\d+\.\s+|$)/g),
   ];
@@ -1344,8 +1417,12 @@ export function convertPdfTextToObsTfMd(
   const discourseMd = docx
     ? parseDiscourseDocx(discourseBody, hDiscourse, language)
     : parseDiscourseMd(discourseBody, hDiscourse, language);
-  const theologicalMd = parseNumberedQuestionsMd(theologicalBody, hTheological);
-  const journalMd = parseNumberedQuestionsMd(journalBody, hJournal);
+  const theologicalMd = parseNumberedQuestionsMd(
+    theologicalBody,
+    hTheological,
+    docx,
+  );
+  const journalMd = parseNumberedQuestionsMd(journalBody, hJournal, docx);
 
   // Shared across stories → TX + wiki link (EN-style).
   // Story-unique (community study) → embedded in the story file.

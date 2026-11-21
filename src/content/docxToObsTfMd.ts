@@ -33,6 +33,8 @@ export interface ConvertDocxOptions {
   pageBreaks?: boolean;
   forcedDocTitle?: string;
   devotionalUnit?: number;
+  /** English keeps the creedal reference on its own line for this story. */
+  creedalReferenceOwnLine?: boolean;
 }
 
 export interface MissingHeading {
@@ -230,9 +232,18 @@ function xmlHasEnabledBold(fragment: string): boolean {
   return false;
 }
 
+/**
+ * Paragraph properties WITHOUT the paragraph-mark run properties
+ * (`w:pPr/w:rPr`): a bold pilcrow (story 50) does not make the text bold.
+ */
+function paragraphProps(pXml: string): string {
+  const pPr = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/.exec(pXml)?.[1] ?? "";
+  return pPr.replace(/<w:rPr\b[\s\S]*?<\/w:rPr>/g, "");
+}
+
 /** True when the paragraph's visible text is bold (pPr or every text run). */
 function paragraphIsBold(pXml: string): boolean {
-  const pPr = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/.exec(pXml)?.[1] ?? "";
+  const pPr = paragraphProps(pXml);
   if (pPr && xmlHasEnabledBold(pPr)) return true;
   const runs = [...pXml.matchAll(/<w:r\b[\s\S]*?<\/w:r>/g)];
   const textRuns = runs.filter((r) => /<w:t\b/.test(r[0]));
@@ -571,7 +582,7 @@ function paragraphRichText(pXml: string): string {
   if (/^\d{2}-\d{2}$/.test(stripOuterBoldMarkers(trimmed))) {
     return stripOuterBoldMarkers(trimmed);
   }
-  const pPr = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/.exec(pXml)?.[1] ?? "";
+  const pPr = paragraphProps(pXml);
   if (pPr && xmlHasEnabledBold(pPr) && !/\*\*/.test(out) && trimmed) {
     out = `**${trimmed}**`;
   }
@@ -981,6 +992,48 @@ export function pickSharedVariant(variants: string[]): string {
   return pick;
 }
 
+/**
+ * Visible text of every paragraph Word marks as a quote (block indent, not a
+ * list): what may legitimately become a `>` line in a Community Study.
+ */
+export function docxQuoteSources(docxBytes: Uint8Array): string[] {
+  let parts: Record<string, Uint8Array>;
+  try {
+    parts = unzipDocx(docxBytes);
+  } catch {
+    return [];
+  }
+  const docEntry = parts["word/document.xml"] ?? parts["word\\document.xml"];
+  if (!docEntry) return [];
+  const xml = new TextDecoder().decode(docEntry);
+  const out: string[] = [];
+  for (const p of xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)) {
+    const block = p[0]!;
+    if (paragraphHasNumPr(block) || !hasBlockIndent(block)) continue;
+    const text = normalizeCoverageText(paragraphVisibleText(block));
+    if (text) out.push(text);
+  }
+  return out;
+}
+
+/**
+ * Creedal verse with its reference on its own line, as English does for
+ * stories 13, 15–18, 20–24, 26, 30, 33–35 (`…all of it.\nJames 2:10`).
+ * The Word files keep both on one line; only the line break changes.
+ */
+export function splitCreedalReference(md: string): string {
+  return md.replace(
+    /^(###\s+Ayat Pengakuan Iman[^\n]*\n)([^\n]+)$/m,
+    (whole, heading: string, line: string) => {
+      const m =
+        /^(.*?\S)\s+(\(?(?:\d\s)?\p{Lu}[\p{L}-]*(?:\s+\p{Lu}[\p{L}-]*)*\s+\d+\s*:\s*\d+[\d\s\-–,.:;]*\)?)$/u.exec(
+          line,
+        );
+      return m ? `${heading}${m[1]}\n${m[2]}` : whole;
+    },
+  );
+}
+
 function findMissingHeadings(
   plainText: string,
   map: StructureMap,
@@ -1036,6 +1089,9 @@ export function convertDocxToObsTfMd(
   }
   return {
     ...converted,
+    storyMarkdown: options.creedalReferenceOwnLine
+      ? splitCreedalReference(converted.storyMarkdown)
+      : converted.storyMarkdown,
     transclusions,
     missingHeadings,
     plainText,

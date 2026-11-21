@@ -22,6 +22,7 @@ import {
   convertDocxToObsTfMd,
   extractDocxParagraphTexts,
   findUnplacedParagraphs,
+  docxQuoteSources,
   pickSharedVariant,
 } from "../src/content/docxToObsTfMd.js";
 import { DOCX_INTENTIONAL_OMISSIONS } from "../src/content/docxIntentionalOmissions.js";
@@ -38,6 +39,7 @@ import {
 import { countTranslationTerms } from "../src/content/pdfToObsTfMd.js";
 import {
   loadEnglishSkeleton,
+  quotesWithoutWordSource,
   storyFormatDeviations,
   unitFileDeviations,
 } from "../src/content/docxFormatCheck.js";
@@ -565,6 +567,9 @@ async function main() {
       dcsReferenceMd: dcsMd ?? undefined,
       structureMap: map,
       devotionalUnit: unitForStory(storyNum, unitMap) ?? undefined,
+      // English puts the creedal reference on its own line in some stories
+      creedalReferenceOwnLine:
+        englishSkeleton[String(storyNum)]?.creedalRefOwnLine === true,
     });
     let storyMarkdown = converted.storyMarkdown;
     let transclusions = converted.transclusions;
@@ -688,6 +693,14 @@ async function main() {
         (c) => !(english && c === "pageBreakLandmarkMismatch"),
       ),
       ...storyFormatDeviations(storyMarkdown, { english }),
+      // `>` in the study only where Word marks a quote (indent) or a verse
+      ...(converted.communityStudyMarkdown &&
+      quotesWithoutWordSource(
+        converted.communityStudyMarkdown,
+        docxQuoteSources(bytes),
+      ).length
+        ? ["quoteNotInWord"]
+        : []),
     ];
     const allowedFormat = new Set(
       formatGapAllow.stories?.[String(storyNum)]?.checks ?? [],

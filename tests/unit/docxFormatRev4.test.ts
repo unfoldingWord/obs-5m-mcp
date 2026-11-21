@@ -15,6 +15,7 @@ import {
   extractDocxPlainText,
   normalizeSharedTransclusion,
   pickSharedVariant,
+  splitCreedalReference,
 } from "../../src/content/docxToObsTfMd.js";
 import {
   buildCommunityStudySection,
@@ -26,6 +27,7 @@ import { yamlScalar } from "../../src/content/pdfToObsTfMd.js";
 import {
   frontMatterOf,
   loadEnglishSkeleton,
+  quotesWithoutWordSource,
   storyFormatDeviations,
   unitFileDeviations,
 } from "../../src/content/docxFormatCheck.js";
@@ -744,6 +746,7 @@ describeReal("rev-4 all incoming stories (front matter + format check)", () => {
         language: "id",
         storyNum: n,
         docxBytes: new Uint8Array(readFileSync(path.join(incomingDocx, file))),
+        creedalReferenceOwnLine: english[String(n)]?.creedalRefOwnLine === true,
       });
       const fm = parseYaml(frontMatterOf(storyMarkdown)) as Record<string, unknown>;
       expect(fm.title, `story ${n}`).toBe("Cerita Alkitab Terbuka");
@@ -754,10 +757,13 @@ describeReal("rev-4 all incoming stories (front matter + format check)", () => {
       expect(fm.story_num).toBe(n);
       const ok = new Set(allowed.stories[String(n)]?.checks ?? []);
       const devs = storyFormatDeviations(storyMarkdown, {
-        english: english[String(n)],
+        // images come from the English DCS story, not passed here
+        english: { ...english[String(n)]!, images: undefined },
       }).filter((c) => !ok.has(c));
-      // Story 47's theological list comes from the AI fill (convert script)
-      const expected = n === 47 ? ["theologicalCountMismatch"] : [];
+      // Story 47's theological list and drafting marker come from the AI
+      // fill (convert script), which this test does not apply
+      const expected =
+        n === 47 ? ["theologicalCountMismatch", "markerMismatch"] : [];
       expect(devs.filter((c) => !expected.includes(c)), `story ${n}`).toEqual([]);
     }
   }, 60_000);
@@ -1010,5 +1016,171 @@ describe("rev-5 #8 minor", () => {
     );
     const fm = parseYaml(frontMatterOf(storyMarkdown)) as Record<string, unknown>;
     expect(fm.subtitle).toBe("Dosa Memasuki Dunia");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T-081 review 6 (fourth export review)
+// ---------------------------------------------------------------------------
+
+/** Paragraph whose MARK is bold (w:pPr/w:rPr) but whose runs are plain. */
+function pMarkBold(text: string): string {
+  return `<w:p><w:pPr><w:rPr><w:b w:val="1"/></w:rPr></w:pPr><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
+}
+
+describe("rev-6 #1 bold comes from the runs, never the paragraph mark (50)", () => {
+  it("frame text with a bold paragraph mark stays plain", () => {
+    const { storyMarkdown } = convert(
+      story({
+        frames: [
+          p("02-01"),
+          pMarkBold("Adam dan istrinya sangat bahagia."),
+          p("02-02"),
+          p("Ular itu licik."),
+        ],
+      }),
+    );
+    expect(storyMarkdown).toMatch(/^Adam dan istrinya sangat bahagia\.$/m);
+    expect(storyMarkdown).not.toMatch(/\*\*Adam dan istrinya/);
+    expect(storyFormatDeviations(storyMarkdown, {})).not.toContain("boldFrameText");
+    const bad = storyMarkdown.replace(
+      "Adam dan istrinya sangat bahagia.",
+      "**Adam dan istrinya sangat bahagia.**",
+    );
+    expect(storyFormatDeviations(bad, {})).toContain("boldFrameText");
+  });
+});
+
+describe("rev-6 #2 no quotes on instructions", () => {
+  it("a book name inside an instruction is not a verse; ### is followed by its text", () => {
+    const { markdown } = buildCommunityStudySection(
+      "T",
+      [
+        "### Berpikir Bersama (10 menit)",
+        "Allah selalu memenuhi janji-janji-Nya, seperti dalam Kisah Para Rasul dan Roma. Diskusikan bersama.",
+        "Allah menunjukkan kasih-Nya kepada kita, oleh karena Kristus telah mati untuk kita. Roma 5:8",
+      ].join("\n"),
+    );
+    expect(markdown).toContain(
+      "### Berpikir Bersama (10 menit)\nAllah selalu memenuhi janji-janji-Nya",
+    );
+    expect(markdown).toContain("> Allah menunjukkan kasih-Nya kepada kita");
+    // Only paragraphs Word indents (or verses with their reference) are `>`
+    expect(
+      quotesWithoutWordSource(
+        "> Berdoalah agar Allah menolong komunitas Anda untuk bersatu.\n\n> Ketika saya berpikir tentang dunia, saya melihat ...\n\n> Allah menunjukkan kasih-Nya kepada kita. Roma 5:8\n",
+        ["Ketika saya berpikir tentang dunia, saya melihat ..."],
+      ),
+    ).toEqual(["Berdoalah agar Allah menolong komunitas Anda untuk bersatu."]);
+  });
+});
+
+describe("rev-6 #3 every Translation Question term is bold", () => {
+  it("plain `Term. guidance` lines next to bold ones get the bold term too", () => {
+    const { storyMarkdown } = convert(
+      story({
+        translation: [
+          h("02-01", 4),
+          p([{ t: "bahagia.", b: true }, " Adam bahagia. Bagaimana?"]),
+          p("Kulit domba. Ini adalah kulit domba yang masih tertutup bulu. Bagaimana Anda mengungkapkan kulit domba?"),
+          h("02-02", 4),
+          p([{ t: "licik.", b: true }, " Ular itu licik. Bagaimana?"]),
+        ],
+      }),
+    );
+    expect(storyMarkdown).toMatch(/^\*\*Kulit domba\.\*\* Ini adalah kulit domba/m);
+    expect(storyFormatDeviations(storyMarkdown, {})).not.toContain(
+      "translationTermNotBold",
+    );
+    const bad = storyMarkdown.replace("**Kulit domba.** Ini", "Kulit domba. Ini");
+    expect(storyFormatDeviations(bad, {})).toContain("translationTermNotBold");
+  });
+});
+
+describe("rev-6 #4 observation Q/A glued without a space (40)", () => {
+  it("splits `Q?A` paragraphs and keeps each answer separate", () => {
+    const { storyMarkdown } = convertDocxToObsTfMd({
+      language: "id",
+      storyNum: 2,
+      docxBytes: docx(
+        story().map((x) =>
+          x.includes("Bagaimana keadaan Adam?")
+            ? p("Menurut Yusuf, siapakah Yesus itu?Yusuf percaya bahwa Yesus adalah Mesias")
+            : x.includes(">Adam bahagia.<")
+              ? p("Apa yang mereka lakukan?Mereka membungkus jenazah itu.")
+              : x,
+        ),
+      ),
+    });
+    expect(storyMarkdown).toContain(
+      "Menurut Yusuf, siapakah Yesus itu?  \nYusuf percaya bahwa Yesus adalah Mesias\n\nApa yang mereka lakukan?  \nMereka membungkus jenazah itu.\n",
+    );
+    const glued = storyMarkdown.replace(
+      "Mesias\n\nApa yang mereka lakukan?  \n",
+      "Mesias Apa yang mereka lakukan?  \n",
+    );
+    expect(storyFormatDeviations(glued, {})).toContain("questionLineFormat");
+  });
+});
+
+describe("rev-6 #5 creedal reference on its own line where English has it", () => {
+  it("splits the trailing reference", () => {
+    const md = "### Ayat Pengakuan Iman\nSebab barangsiapa menuruti seluruh hukum itu, ia bersalah terhadap seluruhnya. Yakobus 2:10\n\n### Rangkuman";
+    expect(splitCreedalReference(md)).toContain(
+      "### Ayat Pengakuan Iman\nSebab barangsiapa menuruti seluruh hukum itu, ia bersalah terhadap seluruhnya.\nYakobus 2:10\n\n### Rangkuman",
+    );
+    expect(
+      splitCreedalReference(
+        "### Ayat Pengakuan Iman\n“Kata itu.” Kisah Para Rasul 13: 19-20.\n",
+      ),
+    ).toContain("“Kata itu.”\nKisah Para Rasul 13: 19-20.\n");
+  });
+
+  it("the check compares the layout with English", () => {
+    const { storyMarkdown } = convert(story());
+    const english = { ...loadEnglishSkeleton()["2"]!, creedalRefOwnLine: true };
+    expect(storyFormatDeviations(storyMarkdown, { english })).toContain(
+      "creedalReferenceLayout",
+    );
+    expect(
+      storyFormatDeviations(splitCreedalReference(storyMarkdown), { english }),
+    ).not.toContain("creedalReferenceLayout");
+  });
+});
+
+describe("rev-6 #6 discourse / theological / journal headings like English", () => {
+  it("no blank after the ### or #####; Teologis/Jurnal headings end with two spaces", () => {
+    const { storyMarkdown } = convert(story());
+    expect(storyMarkdown).toMatch(/^### Pertanyaan-pertanyaan Diskursus\nGunakan/m);
+    expect(storyMarkdown).toMatch(/^##### Mengapa kehidupan di taman bahagia\? \(02-01\)\nAllah memberi/m);
+    expect(storyMarkdown).toMatch(/^### Pertanyaan-pertanyaan Teologis  \nJawablah/m);
+    expect(storyMarkdown).toMatch(/^### Refleksi Jurnal  \n/m);
+    expect(storyFormatDeviations(storyMarkdown, {})).not.toContain("sectionHeadingFormat");
+    const bad = storyMarkdown.replace(
+      "### Pertanyaan-pertanyaan Teologis  \n",
+      "### Pertanyaan-pertanyaan Teologis\n\n",
+    );
+    expect(storyFormatDeviations(bad, {})).toContain("sectionHeadingFormat");
+  });
+});
+
+describe("rev-6 #7 skeleton fields: journal, markers, images", () => {
+  it("flags journal, marker and image differences from English", () => {
+    const { storyMarkdown } = convert(story());
+    const en = loadEnglishSkeleton()["2"]!;
+    const english = {
+      ...en,
+      journalCount: 2,
+      markers: [...en.markers, "movement_9"],
+      images: ["image1.jpeg"],
+    };
+    const devs = storyFormatDeviations(storyMarkdown, { english });
+    expect(devs).toEqual(
+      expect.arrayContaining([
+        "journalCountMismatch",
+        "markerMismatch",
+        "imageMismatch",
+      ]),
+    );
   });
 });
