@@ -1,0 +1,37 @@
+{
+  "note": "Reviewed source gaps — convert:id:docx may deviate from the English skeleton only for these stories/checks.",
+  "stories": {
+    "14": {
+      "checks": ["missingJournal", "missingCheckingMarker"],
+      "reason": "Fuente sin 4.1 Refleksi Jurnal ni 4.2 Pemeriksaan Tim"
+    },
+    "21": {
+      "checks": ["frameQuestionMismatch"],
+      "reason": "Fuente: 14 frames en relato, 15 en preguntas/discurso"
+    },
+    "27": {
+      "checks": ["literalHashInCommunity"],
+      "reason": "Fuente trae ### literal dentro del cuerpo de comunidad"
+    },
+    "32": {
+      "checks": ["metanarrativeTitleVariant"],
+      "reason": "Fuente usa Ringkasan Metanarasi"
+    },
+    "33": {
+      "checks": ["missingDraftingMarker", "missingJournal", "metanarrativeTitleVariant", "oldNumberingTemplate"],
+      "reason": "Plantilla 0–6 sin 3.3 drafting ni 4.1 Jurnal; Ringkasan Metanarasi"
+    },
+    "39": {
+      "checks": ["metanarrativeTitleVariant"],
+      "reason": "Fuente usa Ringkasan Metanarasi"
+    },
+    "44": {
+      "checks": ["discourseFrameTypo"],
+      "reason": "Fuente cita frame 43-03 en discurso de historia 44"
+    },
+    "47": {
+      "checks": ["missingDraftingMarker", "missingTheological"],
+      "reason": "Fuente sin 3.3 ni preguntas teológicas"
+    }
+  }
+}

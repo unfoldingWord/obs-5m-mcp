@@ -227,21 +227,30 @@ function headingFromCue(
 }
 
 function extractDocTitle(text: string, language = "en"): string {
-  // Prefer brand / series title at any heading level
+  // Prefer brand / series title (allow source typo "lkitab" without leading A;
+  // ignore accidental **bold** wrappers from Word pPr).
   const brand =
-    /^(?:#{1,6}\s*)?(Cerita Alkitab Terbuka|Alkitab Bergambar(?: Untuk Semua)?)\s*$/im.exec(
+    /^(?:#{1,6}\s*)?(?:\*\*)?(Cerita Alkitab Terbuka|A?lkitab Bergambar(?: Untuk Semua)?)(?:\*\*)?\s*$/im.exec(
       text,
     );
   if (brand?.[1]?.trim()) return brand[1].trim();
 
+  // Do not take "# Studi Komunitas…" / community study as the document title
   const md = /^#\s+(.+)$/m.exec(text);
-  if (md?.[1]?.trim() && !/mengajarkan/i.test(md[1])) return md[1].trim();
+  if (
+    md?.[1]?.trim() &&
+    !/mengajarkan|Studi\s+Komunitas|Community\s+Study/i.test(md[1])
+  ) {
+    return md[1].trim();
+  }
 
   for (const line of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
     if (/^(?:\d+(?:\.\d+)?\b|#)/.test(line)) continue;
-    if (/Cerita Alkitab Terbuka|Alkitab Bergambar/i.test(line)) return line;
+    if (/Cerita Alkitab Terbuka|A?lkitab Bergambar/i.test(line)) return line;
     // Skip key-idea / body sentences mistaken for titles
-    if (/mengajarkan|berikut|cerita tentang/i.test(line)) continue;
+    if (/mengajarkan|berikut|cerita tentang|Studi\s+Komunitas/i.test(line)) {
+      continue;
+    }
     if (line.length >= 8 && line.length <= 60 && !/[.!?]$/.test(line)) {
       return line;
     }
@@ -329,8 +338,11 @@ interface FrameBlock {
 
 function frameMarkerRegex(storyNum: number): RegExp {
   const pad = String(storyNum).padStart(2, "0");
-  // bare 01-01 or markdown **01-01**
-  return new RegExp(`^(?:\\*\\*)?${pad}-(\\d{2})(?:\\*\\*)?\\s*$`, "gm");
+  // bare 01-01 or markdown **01-01** / *01-01*
+  return new RegExp(
+    `^(?:\\*\\*|\\*)?${pad}-(\\d{2})(?:\\*\\*|\\*)?\\s*$`,
+    "gm",
+  );
 }
 
 function parseFrameBlocks(section: string, storyNum: number): FrameBlock[] {
@@ -689,6 +701,42 @@ export function countTranslationTerms(storyMarkdown: string): {
   return { total, perFrame, fragmentedFrames };
 }
 
+function stripMdEmphasis(text: string): string {
+  return text
+    .replace(/^#{1,9}\s+/, "")
+    .replace(/^\*\*(.+)\*\*$/s, "$1")
+    .replace(/^\*(.+)\*$/s, "$1")
+    .trim();
+}
+
+function isDiscourseQuestionPara(p: string): boolean {
+  const plain = stripMdEmphasis(p);
+  return /\?\s*\([^)]*\d{2}-\d{2}[^)]*\)\s*$/.test(plain);
+}
+
+/** Split a glued intro+question paragraph (story 27 etc.). */
+function splitDiscourseIntroFromQuestion(p: string): {
+  intro?: string;
+  question: string;
+} {
+  const plain = stripMdEmphasis(p);
+  const m =
+    /((?:Bagaimana|Apa|Apakah|Mengapa|Siapa|Siapakah|Hal-hal|What|How|Why|Who)\b[\s\S]*?\?\s*(?:[^?]{0,240}\?\s*)*\([^)]*\d{2}-\d{2}[^)]*\))\s*$/i.exec(
+      plain,
+    );
+  if (!m || m.index === undefined || m.index < 15) {
+    return { question: plain };
+  }
+  const preface = plain.slice(0, m.index).trim();
+  if (
+    preface.length > 15 &&
+    /Gunakan pertanyaan|diskursus|Perhatikan|discourse/i.test(preface)
+  ) {
+    return { intro: preface, question: m[1]!.trim() };
+  }
+  return { question: plain };
+}
+
 function parseDiscourseMd(
   section: string,
   heading = "### Discourse Questions",
@@ -697,15 +745,78 @@ function parseDiscourseMd(
   const fallbackIntro = fallbacksFor(language).discourseIntro;
 
   // Soft-wrapped frame refs like "(01-04, 01-\n05," → "(01-04, 01-05,"
+  const fixed = section
+    .replace(/\r\n/g, "\n")
+    .replace(/(\d{2})-\s*\n\s*(\d{2})/g, "$1-$2")
+    .replace(/\bke-\s*\n\s*(\d)/gi, "ke-$1")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+\)/g, ")");
+
+  const paragraphs = fixed
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const firstQIdx = paragraphs.findIndex(isDiscourseQuestionPara);
+
+  // Paragraph-preserving path (docx): keep intro intact and one para per answer.
+  if (firstQIdx >= 0) {
+    const introParas = paragraphs.slice(0, firstQIdx);
+    let intro: string = introParas.join(" ").trim() || fallbackIntro;
+    intro = intro.replace(/\s+/g, " ").trim();
+    const parts: string[] = [heading, "", intro, ""];
+    let i = firstQIdx;
+    const introSlot = 2; // index of intro line in parts
+    while (i < paragraphs.length) {
+      const split = splitDiscourseIntroFromQuestion(paragraphs[i]!);
+      if (split.intro) {
+        // Glued intro on first question — replace fallback/partial intro
+        const currentIntro = parts[introSlot] ?? "";
+        if (
+          i === firstQIdx ||
+          currentIntro === fallbackIntro ||
+          currentIntro.length < split.intro.length
+        ) {
+          parts[introSlot] = split.intro;
+        }
+      }
+      parts.push(`##### ${split.question}`, "");
+      i += 1;
+      while (i < paragraphs.length && !isDiscourseQuestionPara(paragraphs[i]!)) {
+        parts.push(paragraphs[i]!, "");
+        i += 1;
+      }
+    }
+    return parts.join("\n");
+  }
+
+  // No frame-ref questions: emit body without inventing "##### Discourse"
+  if (paragraphs.length) {
+    let intro: string = fallbackIntro;
+    let start = 0;
+    const first = paragraphs[0]!;
+    if (
+      first.length > 20 &&
+      (/Gunakan pertanyaan|diskursus|diskusi|discourse|Perhatikan/i.test(first) ||
+        !/\?\s*$/.test(first))
+    ) {
+      intro = first;
+      start = 1;
+    }
+    const parts: string[] = [heading, "", intro, ""];
+    for (let i = start; i < paragraphs.length; i++) {
+      parts.push(paragraphs[i]!, "");
+    }
+    return parts.join("\n");
+  }
+
+  // Legacy single-blob / PDF path
   let reflowed = reflow(section)
     .replace(/(\d{2})-\s+(\d{2})/g, "$1-$2")
     .replace(/\bke-\s+(\d)/gi, "ke-$1")
     .replace(/\(\s+/g, "(")
     .replace(/\s+\)/g, ")");
 
-  // Prefer Indonesian (or source) lead-in before first discourse question.
-  // Do not require a fixed second word after Apa/Apakah/Bagaimana — PDF
-  // wording varies ("Apakah pola…", "Bagaimana Allah…", "Hal-hal apa…").
   let intro: string = fallbackIntro;
   const firstQ = reflowed.search(
     /(?:Bagaimana|Apa|Apakah|Mengapa|Siapa|Siapakah|Hal-hal|What|How|Why|Who)\b[\s\S]{0,320}?\?\s*(?:[^?]{0,240}\?\s*)*\(\d{2}-\d{2}/i,
@@ -723,8 +834,6 @@ function parseDiscourseMd(
   }
 
   const parts: string[] = [heading, "", intro, ""];
-
-  // Question heading may include multiple "?" before the frame-ref paren group
   const qRe =
     /((?:[^?()]+?\?\s*)+\([^)]*\d{2}-\d{2}[^)]*\))\s*(.+?)(?=(?:[^?()]+?\?\s*)+\([^)]*\d{2}-\d{2}|$)/g;
 
@@ -735,9 +844,21 @@ function parseDiscourseMd(
     parts.push(`##### ${m[1]!.trim()}`, m[2]!.trim(), "");
   }
   if (!matched && reflowed.trim()) {
-    parts.push(`##### Discourse`, reflowed.trim(), "");
+    // Still no frame-ref match — keep as body, do not invent ##### Discourse
+    parts.push(reflowed.trim(), "");
   }
   return parts.join("\n");
+}
+
+/** Keep TX subheads, numbered lists, bold, and paragraph breaks (no reflow). */
+function formatTransclusionBody(body: string): string {
+  return body
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 function parseNumberedQuestionsMd(section: string, heading: string): string {
@@ -991,23 +1112,23 @@ export function convertPdfTextToObsTfMd(
   const transclusions: Record<string, string> = {};
   if (draftingBody.trim()) {
     transclusions[`${draftingFile}.md`] =
-      `${hDrafting}\n\n${reflow(draftingBody)}\n`;
+      `${hDrafting}\n\n${formatTransclusionBody(draftingBody)}\n`;
   }
   if (checkingBody.trim()) {
     transclusions[`${checkingFile}.md`] =
-      `${hChecking}\n\n${checkingBody.trim()}\n`;
+      `${hChecking}\n\n${formatTransclusionBody(checkingBody)}\n`;
   }
   if (ministryBody.trim()) {
     transclusions[`${ministryFile}.md`] =
-      `${hMinistry}\n\n${ministryBody.trim()}\n`;
+      `${hMinistry}\n\n${formatTransclusionBody(ministryBody)}\n`;
   }
   if (missionalBody.trim()) {
     transclusions[`${missionalFile}.md`] =
-      `${hMissional}\n\n${missionalBody.trim()}\n`;
+      `${hMissional}\n\n${formatTransclusionBody(missionalBody)}\n`;
   }
   if (conclusionBody.trim()) {
     transclusions[`${conclusionFile}.md`] =
-      `${hConclusion}\n\n${reflow(conclusionBody)}\n`;
+      `${hConclusion}\n\n${formatTransclusionBody(conclusionBody)}\n`;
   }
 
   const frameLines: string[] = [];
@@ -1076,9 +1197,11 @@ export function convertPdfTextToObsTfMd(
     hReflection,
     personalReflectionIntro(text, located, language),
     "",
-    journalMd.trim(),
-    "",
   );
+  // Do not invent an empty Refleksi Jurnal when the source lacks 4.1 (story 14)
+  if (located.get("journal") || journalBody.trim()) {
+    lines.push(journalMd.trim(), "");
+  }
 
   if (transclusions[`${checkingFile}.md`]) {
     lines.push(`![[${checkingFile}]]`, "");
@@ -1094,11 +1217,11 @@ export function convertPdfTextToObsTfMd(
   }
 
   const storyMarkdown = stripSectionIdsFromHeadings(
-    lines.join("\n").replace(/\n{3,}/g, "\n\n") + "\n",
+    lines.join("\n").replace(/\n{3,}/g, "\n\n").replace(/\n+$/, "\n"),
   );
   const cleanedTx: Record<string, string> = {};
   for (const [file, body] of Object.entries(transclusions)) {
-    cleanedTx[file] = stripSectionIdsFromHeadings(body);
+    cleanedTx[file] = stripSectionIdsFromHeadings(body).replace(/\n+$/, "\n");
   }
 
   return {

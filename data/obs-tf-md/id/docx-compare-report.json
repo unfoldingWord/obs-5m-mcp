@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-21T00:09:06.900Z",
+  "generatedAt": "2026-11-21T00:40:45.919Z",
   "note": "Per-story heading diffs and frame counts: docx vs prior PDF-derived bundle (stories 1–16).",
   "stories": [
     {
@@ -144,7 +144,7 @@
         "#### 01-16",
         "## Dialog Teologis: Membahas Makna dari Cerita tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah menciptakan segala sesuatu? Hal-hal apa saja yang berulang kali terjadi dalam penciptaan? (01-01, 01-02)",
+        "##### Bagaimana Allah menciptakan segala sesuatu? Hal-hal apa saja yang berulang kali terjadi dalam penciptaan? (01-01, 01-02)",
         "##### Apa yang penting dari urutan penciptaan? (01-02, 01-03, 01-04, 01-05, 01-06, 01-07, 01-08)",
         "##### Apakah hal yang istimewa/unik tentang bagaimana Allah menciptakan manusia? (01-09, 01-10, 01-11, 01-12, 01-13, 01-14, 01-15)",
         "##### Mengapa hari ketujuh itu penting? (01-16)",
@@ -154,11 +154,13 @@
       ],
       "headingDiffs": [
         "# Studi Komunitas: Praktik Penyembahan— Memuji Allah bersama dengan Komunitas↔# Studi Komunitas: Praktik Penyembahan—Memuji Allah bersama dengan Komunitas",
+        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah menciptakan segala sesuatu? Hal-hal apa saja yang berulang kali terjadi dalam penciptaan? (01-01, 01-02)↔##### Bagaimana Allah menciptakan segala sesuatu? Hal-hal apa saja yang berulang kali terjadi dalam penciptaan? (01-01, 01-02)",
         "# Kesimpulan↔(missing)"
       ],
       "allowedHeadingDiffs": [
         "# Studi Komunitas: Praktik Penyembahan— Memuji Allah bersama dengan Komunitas↔# Studi Komunitas: Praktik Penyembahan—Memuji Allah bersama dengan Komunitas",
-        "# Kesimpulan↔(missing)"
+        "# Kesimpulan↔(missing)",
+        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah menciptakan segala sesuatu? Hal-hal apa saja yang berulang kali terjadi dalam penciptaan? (01-01, 01-02)↔##### Bagaimana Allah menciptakan segala sesuatu? Hal-hal apa saja yang berulang kali terjadi dalam penciptaan? (01-01, 01-02)"
       ],
       "note": "Docx is the newer source; live diffs vs fixed allowlist (docx-allowed-heading-diffs.json)."
     },
@@ -290,7 +292,8 @@
         "#### 02-12",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-Pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Mengapa kehidupan di taman itu begitu bahagia? (02-01)",
+        "##### Mengapa kehidupan di taman itu begitu bahagia? (02-01)",
+        "#### Mengapa perempuan dan laki-laki itu memakan buah itu (02-02, 02-03, 02-04, 02-05)",
         "##### Apa yang terjadi setelah perempuan dan laki-laki itu memakan buah itu? (02-06, 02-07, 02-08)",
         "##### Bagaimana kutukan Allah berdampak pada ciptaan? (02-09, 02-10, 02-11)",
         "##### Apa yang Allah lakukan untuk laki-laki dan perempuan itu? (02-11, 02-12)",
@@ -300,7 +303,14 @@
       ],
       "headingDiffs": [
         "# Studi Komunitas: Praktik Pengakuan Dosa— Mengakui Dosa Kita↔# Studi Komunitas: Praktik Pengakuan Dosa-Mengakui Dosa Kita",
-        "# Pemeriksaan Tim↔(missing)",
+        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Mengapa kehidupan di taman itu begitu bahagia? (02-01)↔##### Mengapa kehidupan di taman itu begitu bahagia? (02-01)",
+        "##### Apa yang terjadi setelah perempuan dan laki-laki itu memakan buah itu? (02-06, 02-07, 02-08)↔#### Mengapa perempuan dan laki-laki itu memakan buah itu (02-02, 02-03, 02-04, 02-05)",
+        "##### Bagaimana kutukan Allah berdampak pada ciptaan? (02-09, 02-10, 02-11)↔##### Apa yang terjadi setelah perempuan dan laki-laki itu memakan buah itu? (02-06, 02-07, 02-08)",
+        "##### Apa yang Allah lakukan untuk laki-laki dan perempuan itu? (02-11, 02-12)↔##### Bagaimana kutukan Allah berdampak pada ciptaan? (02-09, 02-10, 02-11)",
+        "### Pertanyaan-pertanyaan Teologis↔##### Apa yang Allah lakukan untuk laki-laki dan perempuan itu? (02-11, 02-12)",
+        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita↔### Pertanyaan-pertanyaan Teologis",
+        "### Refleksi Jurnal↔## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita",
+        "# Pemeriksaan Tim↔### Refleksi Jurnal",
         "# Praktik Pelayanan: Melayani Gereja dengan Cerita↔(missing)",
         "### Pelayanan Gereja↔(missing)",
         "### Pemeriksaan Komunitas Gereja↔(missing)",
@@ -463,7 +473,7 @@
         "#### 03-16",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-Pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Pada titik ini dalam sejarah manusia, seperti apakah manusia? (03-01, 03-02, 03-04, 03-15)",
+        "##### Pada titik ini dalam sejarah manusia, seperti apakah manusia? (03-01, 03-02, 03-04, 03-15)",
         "##### Bagaimana Nuh berbeda dengan orang-orang lain di generasinya? (03-02, 03-03, 03-04, 03-05, 03-14)",
         "##### Penghakiman seperti apa yang Allah jatuhkan atas manusia dan dunia? (03-07, 03-08)",
         "##### Bagaimana Allah melindungi dan menyediakan kebutuhan Nuh dan keluarganya? (03-03, 03-04, 03-06, 03-08, 03-09, 03-11, 03-12, 03-13)",
@@ -513,7 +523,7 @@
         "#### 03-15↔#### 03-16",
         "#### 03-16↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔### Pertanyaan-Pertanyaan Diskursus",
-        "### Pertanyaan-Pertanyaan Diskursus↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Pada titik ini dalam sejarah manusia, seperti apakah manusia? (03-01, 03-02, 03-04, 03-15)",
+        "### Pertanyaan-Pertanyaan Diskursus↔##### Pada titik ini dalam sejarah manusia, seperti apakah manusia? (03-01, 03-02, 03-04, 03-15)",
         "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Pada titik ini dalam sejarah manusia, seperti apakah manusia? (03-01, 03-02, 03-04, 03-15)↔##### Bagaimana Nuh berbeda dengan orang-orang lain di generasinya? (03-02, 03-03, 03-04, 03-05, 03-14)",
         "##### Bagaimana Nuh berbeda dengan orang-orang lain di generasinya? (03-02, 03-03, 03-04, 03-05, 03-14)↔##### Penghakiman seperti apa yang Allah jatuhkan atas manusia dan dunia? (03-07, 03-08)",
         "##### Penghakiman seperti apa yang Allah jatuhkan atas manusia dan dunia? (03-07, 03-08)↔##### Bagaimana Allah melindungi dan menyediakan kebutuhan Nuh dan keluarganya? (03-03, 03-04, 03-06, 03-08, 03-09, 03-11, 03-12, 03-13)",
@@ -680,7 +690,7 @@
         "#### 04-09",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-Pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Pada titik ini dalam sejarah manusia, seperti apakah manusia? (04-01, 04-02, 04-03)",
+        "##### Pada titik ini dalam sejarah manusia, seperti apakah manusia? (04-01, 04-02, 04-03)",
         "##### Bagaimana Allah berencana untuk memulihkan dunia ini? Janji-janji apakah yang Allah berikan kepada Abram? (04-04, 04-05, 04-06, 04-08)",
         "##### Bagaimanakah Abram merespons janji Allah? (04-04, 04-05, 04-06, 04-07, 04-08, 04-09)",
         "### Pertanyaan-pertanyaan Teologis",
@@ -715,7 +725,7 @@
         "#### 04-08↔#### 04-09",
         "#### 04-09↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔### Pertanyaan-Pertanyaan Diskursus",
-        "### Pertanyaan-Pertanyaan Diskursus↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Pada titik ini dalam sejarah manusia, seperti apakah manusia? (04-01, 04-02, 04-03)",
+        "### Pertanyaan-Pertanyaan Diskursus↔##### Pada titik ini dalam sejarah manusia, seperti apakah manusia? (04-01, 04-02, 04-03)",
         "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Pada titik ini dalam sejarah manusia, seperti apakah manusia? (04-01, 04-02, 04-03)↔##### Bagaimana Allah berencana untuk memulihkan dunia ini? Janji-janji apakah yang Allah berikan kepada Abram? (04-04, 04-05, 04-06, 04-08)",
         "##### Bagaimana Allah berencana untuk memulihkan dunia ini? Janji-janji apakah yang Allah berikan kepada Abram? (04-04, 04-05, 04-06, 04-08)↔##### Bagaimanakah Abram merespons janji Allah? (04-04, 04-05, 04-06, 04-07, 04-08, 04-09)",
         "##### Bagaimanakah Abram merespons janji Allah? (04-04, 04-05, 04-06, 04-07, 04-08, 04-09)↔### Pertanyaan-pertanyaan Teologis",
@@ -876,7 +886,7 @@
         "#### 05-10",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Abram dan Sarai meragukan janji Allah untuk memberi mereka seorang anak? (05-01, 05-02)",
+        "##### Bagaimana Abram dan Sarai meragukan janji Allah untuk memberi mereka seorang anak? (05-01, 05-02)",
         "##### Bagaimana Allah secara resmi menegaskan janji-Nya kepada Abram? (05-02, 05-03, 05-04, 05-05)",
         "##### Bagaimana Allah menguji iman Abraham? (05-03, 05-05, 05-06, 05-07, 05-08, 05-10)",
         "##### Bagaimana Allah menyediakan korban bagi Abraham? (05-07, 05-08, 05-09, 05-10)",
@@ -915,7 +925,7 @@
         "#### 05-09↔#### 05-10",
         "#### 05-10↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔### Pertanyaan-pertanyaan Diskursus",
-        "### Pertanyaan-pertanyaan Diskursus↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Abram dan Sarai meragukan janji Allah untuk memberi mereka seorang anak? (05-01, 05-02)",
+        "### Pertanyaan-pertanyaan Diskursus↔##### Bagaimana Abram dan Sarai meragukan janji Allah untuk memberi mereka seorang anak? (05-01, 05-02)",
         "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Abram dan Sarai meragukan janji Allah untuk memberi mereka seorang anak? (05-01, 05-02)↔##### Bagaimana Allah secara resmi menegaskan janji-Nya kepada Abram? (05-02, 05-03, 05-04, 05-05)",
         "##### Bagaimana Allah secara resmi menegaskan janji-Nya kepada Abram? (05-02, 05-03, 05-04, 05-05)↔##### Bagaimana Allah menguji iman Abraham? (05-03, 05-05, 05-06, 05-07, 05-08, 05-10)",
         "##### Bagaimana Allah menguji iman Abraham? (05-03, 05-05, 05-06, 05-07, 05-08, 05-10)↔##### Bagaimana Allah menyediakan korban bagi Abraham? (05-07, 05-08, 05-09, 05-10)",
@@ -1059,7 +1069,7 @@
         "#### 06-07",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah menyediakan seorang istri bagi Ishak? (06-01, 06-02, 06-03)",
+        "##### Bagaimana Allah menyediakan seorang istri bagi Ishak? (06-01, 06-02, 06-03)",
         "##### Bagaimana Allah menyediakan seorang anak bagi Ishak dan Ribka? (06-04, 06-05, 06-06, 06-07)",
         "##### Bagaimana Allah menepati janji-janji perjanjian-Nya? (06-04, 06-06, 06-07)",
         "### Pertanyaan-pertanyaan Teologis",
@@ -1067,6 +1077,7 @@
         "### Refleksi Jurnal"
       ],
       "headingDiffs": [
+        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah menyediakan seorang istri bagi Ishak? (06-01, 06-02, 06-03)↔##### Bagaimana Allah menyediakan seorang istri bagi Ishak? (06-01, 06-02, 06-03)",
         "# Kesimpulan↔(missing)"
       ],
       "allowedHeadingDiffs": [
@@ -1162,9 +1173,9 @@
         "######### 07-09",
         "######### 07-10",
         "# Studi Komunitas: Tidak Ada Perpecahan di Antara Anda—Menjaga Komunitas dari Perpecahan",
-        "## Menyanyikan Firman Allah (5 menit) (opsional)",
-        "## Berdoa kepada Allah (5 menit)",
-        "## Bernyanyi untuk Allah (3-5 menit)",
+        "### Menyanyikan Firman Allah (5 menit) (opsional)",
+        "### Berdoa kepada Allah (5 menit)",
+        "### Bernyanyi untuk Allah (3-5 menit)",
         "## Interpretasi Alkitab: Mengamati Detail Cerita",
         "### Pertanyaan-pertanyaan Observasi",
         "#### 07-01",
@@ -1190,7 +1201,7 @@
         "#### 07-10",
         "## Percakapan Teologis: Membahas Makna dari Cerita tersebut",
         "### Pertanyaan-pertanyaan Diskurus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Apa yang menyebabkan konflik antara Esau dan Yakub? (07-01)",
+        "##### Apa yang menyebabkan konflik antara Esau dan Yakub? (07-01)",
         "##### Bagaimana Allah memberkati Yakub? (07-06)",
         "##### Bagaimana hubungan antara Yakub dan Esau dipulihkan? (07-01)",
         "##### Bagaimana Allah menepati janji-janji perjanjian-Nya kepada generasi berikutnya? (07-10)",
@@ -1199,9 +1210,9 @@
         "### Refleksi Jurnal"
       ],
       "headingDiffs": [
-        "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)↔## Menyanyikan Firman Allah (5 menit) (opsional)",
-        "### Baca Bagian Tersebut (5 menit)↔## Berdoa kepada Allah (5 menit)",
-        "### 10 Tetapi aku menasihatkan kamu, saudara-saudara, demi nama Tuhan kita↔## Bernyanyi untuk Allah (3-5 menit)",
+        "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)↔### Menyanyikan Firman Allah (5 menit) (opsional)",
+        "### Baca Bagian Tersebut (5 menit)↔### Berdoa kepada Allah (5 menit)",
+        "### 10 Tetapi aku menasihatkan kamu, saudara-saudara, demi nama Tuhan kita↔### Bernyanyi untuk Allah (3-5 menit)",
         "### Diskusikan Gagasan tersebut (10-15 menit)↔## Interpretasi Alkitab: Mengamati Detail Cerita",
         "### Menyanyikan Firman Allah (5 menit) (opsional)↔### Pertanyaan-pertanyaan Observasi",
         "### Berdoa kepada Allah (5 menit)↔#### 07-01",
@@ -1227,7 +1238,7 @@
         "#### 07-06↔#### 07-10",
         "#### 07-07↔## Percakapan Teologis: Membahas Makna dari Cerita tersebut",
         "#### 07-08↔### Pertanyaan-pertanyaan Diskurus",
-        "#### 07-09↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Apa yang menyebabkan konflik antara Esau dan Yakub? (07-01)",
+        "#### 07-09↔##### Apa yang menyebabkan konflik antara Esau dan Yakub? (07-01)",
         "#### 07-10↔##### Bagaimana Allah memberkati Yakub? (07-06)",
         "## Percakapan Teologis: Membahas Makna dari Cerita tersebut↔##### Bagaimana hubungan antara Yakub dan Esau dipulihkan? (07-01)",
         "### Pertanyaan-pertanyaan Diskurus↔##### Bagaimana Allah menepati janji-janji perjanjian-Nya kepada generasi berikutnya? (07-10)",
@@ -1443,7 +1454,8 @@
         "#### 08-15",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Kejahatan seperti apa yang dilakukan terhadap Yusuf? (08-01, 08-02, 08-03, 08-04, 08-05, 08-07)",
+        "##### Kejahatan seperti apa yang dilakukan terhadap Yusuf? (08-01, 08-02, 08-03, 08-04, 08-05, 08-07)",
+        "#### Yusuf adalah anak kesayangan Yakub. Keberpihakannya membuat saudara-saudaranya cemburu. (08-01, 08-02)",
         "##### Kehidupan seperti apakah yang dijalani Yusuf? (08-01, 08-04, 08-05, 08-07, 08-09, 08-12)",
         "##### Bagaimana Allah membuat hal-hal yang baik terjadi pada Yusuf dan keluarganya melalui situasi-situasi yang buruk/sulit? (08-02, 08-04, 08-05, 08-06, 08-07, 08-08, 08-10 08-11, 08-12, 08-13)",
         "##### Bagaimana Allah menepati janji-janji perjanjian-Nya kepada generasi berikutnya? (08-14, 08-15)",
@@ -1490,14 +1502,8 @@
         "#### 08-14↔#### 08-15",
         "#### 08-15↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔### Pertanyaan-pertanyaan Diskursus",
-        "### Pertanyaan-pertanyaan Diskursus↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Kejahatan seperti apa yang dilakukan terhadap Yusuf? (08-01, 08-02, 08-03, 08-04, 08-05, 08-07)",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Kejahatan seperti apa yang dilakukan terhadap Yusuf? (08-01, 08-02, 08-03, 08-04, 08-05, 08-07)↔##### Kehidupan seperti apakah yang dijalani Yusuf? (08-01, 08-04, 08-05, 08-07, 08-09, 08-12)",
-        "##### Kehidupan seperti apakah yang dijalani Yusuf? (08-01, 08-04, 08-05, 08-07, 08-09, 08-12)↔##### Bagaimana Allah membuat hal-hal yang baik terjadi pada Yusuf dan keluarganya melalui situasi-situasi yang buruk/sulit? (08-02, 08-04, 08-05, 08-06, 08-07, 08-08, 08-10 08-11, 08-12, 08-13)",
-        "##### Bagaimana Allah membuat hal-hal yang baik terjadi pada Yusuf dan keluarganya melalui situasi-situasi yang buruk/sulit? (08-02, 08-04, 08-05, 08-06, 08-07, 08-08, 08-10 08-11, 08-12, 08-13)↔##### Bagaimana Allah menepati janji-janji perjanjian-Nya kepada generasi berikutnya? (08-14, 08-15)",
-        "##### Bagaimana Allah menepati janji-janji perjanjian-Nya kepada generasi berikutnya? (08-14, 08-15)↔### Pertanyaan-pertanyaan Teologis",
-        "### Pertanyaan-pertanyaan Teologis↔## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita",
-        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita↔### Refleksi Jurnal",
-        "### Refleksi Jurnal↔(missing)",
+        "### Pertanyaan-pertanyaan Diskursus↔##### Kejahatan seperti apa yang dilakukan terhadap Yusuf? (08-01, 08-02, 08-03, 08-04, 08-05, 08-07)",
+        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Kejahatan seperti apa yang dilakukan terhadap Yusuf? (08-01, 08-02, 08-03, 08-04, 08-05, 08-07)↔#### Yusuf adalah anak kesayangan Yakub. Keberpihakannya membuat saudara-saudaranya cemburu. (08-01, 08-02)",
         "# Kesimpulan↔(missing)"
       ],
       "allowedHeadingDiffs": [
@@ -1694,7 +1700,7 @@
         "#### 09-15",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Seperti apakah kehidupan orang Israel di Mesir? (09-01, 09-02, 09-03, 09-04)",
+        "##### Seperti apakah kehidupan orang Israel di Mesir? (09-01, 09-02, 09-03, 09-04)",
         "##### Bagaimanakah campur tangan Allah atas bangsa Israel dan Musa? (09-01, 09-02, 09-03, 09-05, 09-06, 09-07, 09-08, 09-09, 09-10, 09-11, 09-13)",
         "##### Bagaimana Allah menyatakan diri-Nya kepada Musa? (09-12, 09-13, 09-14, 09-15)",
         "##### Bagaimana Allah memanggil Musa? (09-12, 09-13, 09-14, 09-15)",
@@ -1742,7 +1748,7 @@
         "#### 09-14↔#### 09-15",
         "#### 09-15↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔### Pertanyaan-pertanyaan Diskursus",
-        "### Pertanyaan-pertanyaan Diskursus↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Seperti apakah kehidupan orang Israel di Mesir? (09-01, 09-02, 09-03, 09-04)",
+        "### Pertanyaan-pertanyaan Diskursus↔##### Seperti apakah kehidupan orang Israel di Mesir? (09-01, 09-02, 09-03, 09-04)",
         "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Seperti apakah kehidupan orang Israel di Mesir? (09-01, 09-02, 09-03, 09-04)↔##### Bagaimanakah campur tangan Allah atas bangsa Israel dan Musa? (09-01, 09-02, 09-03, 09-05, 09-06, 09-07, 09-08, 09-09, 09-10, 09-11, 09-13)",
         "##### Bagaimanakah campur tangan Allah atas bangsa Israel dan Musa? (09-01, 09-02, 09-03, 09-05, 09-06, 09-07, 09-08, 09-09, 09-10, 09-11, 09-13)↔##### Bagaimana Allah menyatakan diri-Nya kepada Musa? (09-12, 09-13, 09-14, 09-15)",
         "##### Bagaimana Allah menyatakan diri-Nya kepada Musa? (09-12, 09-13, 09-14, 09-15)↔##### Bagaimana Allah memanggil Musa? (09-12, 09-13, 09-14, 09-15)",
@@ -1925,7 +1931,8 @@
         "#### 10-12",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah mendatangkan penghakiman atas bangsa Mesir? Apakah dampak dari tulah-tulah itu terhadap bangsa Mesir? (10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10-08, 10-10, 10-11, 10-12)",
+        "##### Bagaimana Allah mendatangkan penghakiman atas bangsa Mesir? Apakah dampak dari tulah-tulah itu terhadap bangsa Mesir? (10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10-08, 10-10, 10-11, 10-12)",
+        "#### Bagaimana tanggapan Firaun selama Allah mengirimkan sepuluh tulah itu?",
         "##### Bagaimana Allah bertindak atas nama umat-Nya? (10-01, 10-02, 10-0??)",
         "### Pertanyaan-pertanyaan Teologis",
         "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita",
@@ -1964,12 +1971,8 @@
         "#### 10-11↔#### 10-12",
         "#### 10-12↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔### Pertanyaan-pertanyaan Diskursus",
-        "### Pertanyaan-pertanyaan Diskursus↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah mendatangkan penghakiman atas bangsa Mesir? Apakah dampak dari tulah-tulah itu terhadap bangsa Mesir? (10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10-08, 10-10, 10-11, 10-12)",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah mendatangkan penghakiman atas bangsa Mesir? Apakah dampak dari tulah-tulah itu terhadap bangsa Mesir? (10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10-08, 10-10, 10-11, 10-12)↔##### Bagaimana Allah bertindak atas nama umat-Nya? (10-01, 10-02, 10-0??)",
-        "##### Bagaimana Allah bertindak atas nama umat-Nya? (10-01, 10-02, 10-0??)↔### Pertanyaan-pertanyaan Teologis",
-        "### Pertanyaan-pertanyaan Teologis↔## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita",
-        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita↔### Refleksi Jurnal",
-        "### Refleksi Jurnal↔(missing)",
+        "### Pertanyaan-pertanyaan Diskursus↔##### Bagaimana Allah mendatangkan penghakiman atas bangsa Mesir? Apakah dampak dari tulah-tulah itu terhadap bangsa Mesir? (10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10-08, 10-10, 10-11, 10-12)",
+        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah mendatangkan penghakiman atas bangsa Mesir? Apakah dampak dari tulah-tulah itu terhadap bangsa Mesir? (10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10-08, 10-10, 10-11, 10-12)↔#### Bagaimana tanggapan Firaun selama Allah mengirimkan sepuluh tulah itu?",
         "# Kesimpulan↔(missing)"
       ],
       "allowedHeadingDiffs": [
@@ -2111,7 +2114,6 @@
         "#### 11-08",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### Discourse",
         "### Pertanyaan-pertanyaan Teologis",
         "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut",
         "### Refleksi Jurnal"
@@ -2145,10 +2147,10 @@
         "#### 11-06↔#### 11-08",
         "#### 11-07↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "#### 11-08↔### Pertanyaan-pertanyaan Diskursus",
-        "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔##### Discourse",
-        "### Pertanyaan-pertanyaan Diskursus↔### Pertanyaan-pertanyaan Teologis",
-        "##### Discourse↔## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut",
-        "### Pertanyaan-pertanyaan Teologis↔### Refleksi Jurnal",
+        "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔### Pertanyaan-pertanyaan Teologis",
+        "### Pertanyaan-pertanyaan Diskursus↔## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut",
+        "##### Discourse↔### Refleksi Jurnal",
+        "### Pertanyaan-pertanyaan Teologis↔(missing)",
         "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut↔(missing)",
         "### Refleksi Jurnal↔(missing)"
       ],
@@ -2323,7 +2325,7 @@
         "#### 12-14",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimanakah kehidupan bangsa Israel setelah mereka meninggalkan Mesir? (12-01, 12-02)",
+        "##### Bagaimanakah kehidupan bangsa Israel setelah mereka meninggalkan Mesir? (12-01, 12-02)",
         "##### Bagaimana Allah bertindak atas nama umat-Nya untuk menyelamatkan mereka dari bangsa Mesir? (12-03, 12-04, 12-05, 12-06, 12-07, 12-08, 12-09, 12-10, 12-11, 12-12)",
         "##### Bagaimana perubahan bangsa Israel ketika mereka melihat Allah mewujudkan keselamatan/kebebasan mereka? (12-04, 12-12, 12-13, 12-14)",
         "### Pertanyaan-pertanyaan Teologis",
@@ -2368,7 +2370,7 @@
         "#### 12-13↔#### 12-14",
         "#### 12-14↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔### Pertanyaan-pertanyaan Diskursus",
-        "### Pertanyaan-pertanyaan Diskursus↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimanakah kehidupan bangsa Israel setelah mereka meninggalkan Mesir? (12-01, 12-02)",
+        "### Pertanyaan-pertanyaan Diskursus↔##### Bagaimanakah kehidupan bangsa Israel setelah mereka meninggalkan Mesir? (12-01, 12-02)",
         "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimanakah kehidupan bangsa Israel setelah mereka meninggalkan Mesir? (12-01, 12-02)↔##### Bagaimana Allah bertindak atas nama umat-Nya untuk menyelamatkan mereka dari bangsa Mesir? (12-03, 12-04, 12-05, 12-06, 12-07, 12-08, 12-09, 12-10, 12-11, 12-12)",
         "##### Bagaimana Allah bertindak atas nama umat-Nya untuk menyelamatkan mereka dari bangsa Mesir? (12-03, 12-04, 12-05, 12-06, 12-07, 12-08, 12-09, 12-10, 12-11, 12-12)↔##### Bagaimana perubahan bangsa Israel ketika mereka melihat Allah mewujudkan keselamatan/kebebasan mereka? (12-04, 12-12, 12-13, 12-14)",
         "##### Bagaimana perubahan bangsa Israel ketika mereka melihat Allah mewujudkan keselamatan/kebebasan mereka? (12-04, 12-12, 12-13, 12-14)↔### Pertanyaan-pertanyaan Teologis",
@@ -2565,7 +2567,7 @@
         "#### 13-15",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah menetapkan perjanjian-Nya dengan bangsa Israel? (13-01, 13-02, 13-03)",
+        "##### Bagaimana Allah menetapkan perjanjian-Nya dengan bangsa Israel? (13-01, 13-02, 13-03)",
         "##### Perintah-perintah apakah yang Allah berikan dalam perjanjian-Nya dengan bangsa Israel? (13-04, 13-05, 13-06)",
         "##### Apa yang harus dilakukan orang Israel untuk menaati perjanjian itu? (13-07, 13-08, 13-09, 13-10)",
         "##### Seberapa baikkah bangsa Israel menaati perjanjian itu ketika Musa berada di Gunung Sinai? (13-11, 13-12, 13-13)",
@@ -2575,6 +2577,7 @@
         "### Refleksi Jurnal"
       ],
       "headingDiffs": [
+        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah menetapkan perjanjian-Nya dengan bangsa Israel? (13-01, 13-02, 13-03)↔##### Bagaimana Allah menetapkan perjanjian-Nya dengan bangsa Israel? (13-01, 13-02, 13-03)",
         "# Kesimpulan↔(missing)"
       ],
       "allowedHeadingDiffs": [
@@ -2680,7 +2683,7 @@
         "######### 14-15",
         "# Studi Komunitas: Hikmat Ilahi-Hidup dengan Hikmat dari Atas",
         "### Bernyanyi (3-5 Menit)",
-        "### Mengucapkan Ayat Pengakuan Iman (3-5  menit)",
+        "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)",
         "### Membaca Bagian Alkitab (5 menit)",
         "### Mendiskusikan Gagasan (10–15 menit)",
         "### Pikirkanlah tentang Hati Anda (5 menit)",
@@ -2720,14 +2723,13 @@
         "#### 14-15",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
+        "##### Mengapa bangsa Israel gagal menyerang orang Kanaan dan merebut Tanah Perjanjian? (14-5, 14-6, 14-7, 14-8, 14-9, 14-10)",
         "##### Bagaimana Allah menyediakan makanan bagi orang Israel di padang gurun? (14-11, 14-12)",
-        "##### . Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)",
+        "##### Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)",
         "### Pertanyaan-pertanyaan Teologis",
-        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut",
-        "## Refleksi Jurnal"
+        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut"
       ],
       "headingDiffs": [
-        "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)↔### Mengucapkan Ayat Pengakuan Iman (3-5  menit)",
         "### 13 Siapakah di antara kamu yang bijak dan berbudi? Baiklah ia dengan cara hidup yang baik menyatakan↔### Mendiskusikan Gagasan (10–15 menit)",
         "### Mendiskusikan Gagasan (10–15 menit)↔### Pikirkanlah tentang Hati Anda (5 menit)",
         "### Pikirkanlah tentang Hati Anda (5 menit)↔### Berdoa kepada Allah (5 menit)",
@@ -2766,11 +2768,8 @@
         "#### 14-14↔#### 14-15",
         "#### 14-15↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔### Pertanyaan-pertanyaan Diskursus",
-        "### Pertanyaan-pertanyaan Diskursus↔##### Bagaimana Allah menyediakan makanan bagi orang Israel di padang gurun? (14-11, 14-12)",
-        "##### Bagaimana Allah menyediakan makanan bagi orang Israel di padang gurun? (14-11, 14-12)↔##### . Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)",
-        "##### . Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)↔### Pertanyaan-pertanyaan Teologis",
-        "### Pertanyaan-pertanyaan Teologis↔## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut",
-        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut↔## Refleksi Jurnal",
+        "### Pertanyaan-pertanyaan Diskursus↔##### Mengapa bangsa Israel gagal menyerang orang Kanaan dan merebut Tanah Perjanjian? (14-5, 14-6, 14-7, 14-8, 14-9, 14-10)",
+        "##### . Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)↔##### Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)",
         "### Pemeriksaan Tim↔(missing)"
       ],
       "allowedHeadingDiffs": [
@@ -2817,7 +2816,8 @@
         "##### Bagaimana Allah menyediakan makanan bagi orang Israel di padang gurun? (14-11, 14-12)↔##### . Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)",
         "##### . Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)↔### Pertanyaan-pertanyaan Teologis",
         "### Pertanyaan-pertanyaan Teologis↔## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut",
-        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut↔### Pemeriksaan Tim",
+        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut↔## Refleksi Jurnal",
+        "## Refleksi Jurnal↔(missing)",
         "### Pemeriksaan Tim↔(missing)"
       ],
       "note": "Docx is the newer source; live diffs vs fixed allowlist (docx-allowed-heading-diffs.json)."
@@ -2954,7 +2954,7 @@
         "#### 15-13",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah mempersiapkan bangsa Israel untuk menduduki tanah perjanjian? (15-01, 15-02)",
+        "##### Bagaimana Allah mempersiapkan bangsa Israel untuk menduduki tanah perjanjian? (15-01, 15-02)",
         "##### Bagaimana Allah mengizinkan bangsa Israel mengalahkan Yerikho? (15-03, 15-04, 15-05)",
         "##### Bagaimana bangsa Israel berhasil dan gagal dalam misi mereka setelah Yerikho? (15-05, 15-06, 15-07, 15-08, 15-09, 15-10)",
         "##### Bagaimana perjanjian/janji Allah diwujudkan dalam perebutan tanah Kanaan? (15-11, 15-12, 15-13)",
@@ -3000,7 +3000,7 @@
         "#### 15-10↔#### 15-13",
         "#### 15-11↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "#### 15-12↔### Pertanyaan-pertanyaan Diskursus",
-        "#### 15-13↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah mempersiapkan bangsa Israel untuk menduduki tanah perjanjian? (15-01, 15-02)",
+        "#### 15-13↔##### Bagaimana Allah mempersiapkan bangsa Israel untuk menduduki tanah perjanjian? (15-01, 15-02)",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔##### Bagaimana Allah mengizinkan bangsa Israel mengalahkan Yerikho? (15-03, 15-04, 15-05)",
         "### Pertanyaan-pertanyaan Diskursus↔##### Bagaimana bangsa Israel berhasil dan gagal dalam misi mereka setelah Yerikho? (15-05, 15-06, 15-07, 15-08, 15-09, 15-10)",
         "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Bagaimana Allah mempersiapkan bangsa Israel untuk menduduki tanah perjanjian? (15-01, 15-02)↔##### Bagaimana perjanjian/janji Allah diwujudkan dalam perebutan tanah Kanaan? (15-11, 15-12, 15-13)",
@@ -3223,7 +3223,7 @@
         "#### 16-18",
         "## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "### Pertanyaan-pertanyaan Diskursus",
-        "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Apakah pola dari ketidaktaatan Israel? (16-01, 16-02, 16-03, 16-04)",
+        "##### Apakah pola dari ketidaktaatan Israel? (16-01, 16-02, 16-03, 16-04)",
         "##### Bagaimana Allah memberikan kemenangan? Bagaimana Allah membebaskan bangsa Israel dari musuh-musuh mereka? (16-04, 16-06, 16-10, 16-12, 16-13, 16-14)",
         "##### Bagaimanakah Allah membangkitkan orang-orang percaya untuk menyelamatkan Israel dari musuh-musuh mereka? (16-04, 16-05, 16-08, 16-09, 16-11)",
         "##### Bagaimana Gideon dan Israel gagal untuk setia kepada Allah? (16-15, 16-16, 16-17, 16-18)",
@@ -3277,7 +3277,7 @@
         "#### 16-16↔#### 16-18",
         "#### 16-17↔## Dialog Teologis: Membahas Makna dari Cerita Tersebut",
         "#### 16-18↔### Pertanyaan-pertanyaan Diskursus",
-        "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Apakah pola dari ketidaktaatan Israel? (16-01, 16-02, 16-03, 16-04)",
+        "## Dialog Teologis: Membahas Makna dari Cerita Tersebut↔##### Apakah pola dari ketidaktaatan Israel? (16-01, 16-02, 16-03, 16-04)",
         "### Pertanyaan-pertanyaan Diskursus↔##### Bagaimana Allah memberikan kemenangan? Bagaimana Allah membebaskan bangsa Israel dari musuh-musuh mereka? (16-04, 16-06, 16-10, 16-12, 16-13, 16-14)",
         "##### bagaimana cerita itu sendiri menjawab setiap pertanyaan atau topik. Apakah pola dari ketidaktaatan Israel? (16-01, 16-02, 16-03, 16-04)↔##### Bagaimanakah Allah membangkitkan orang-orang percaya untuk menyelamatkan Israel dari musuh-musuh mereka? (16-04, 16-05, 16-08, 16-09, 16-11)",
         "##### Bagaimana Allah memberikan kemenangan? Bagaimana Allah membebaskan bangsa Israel dari musuh-musuh mereka? (16-04, 16-06, 16-10, 16-12, 16-13, 16-14)↔##### Bagaimana Gideon dan Israel gagal untuk setia kepada Allah? (16-15, 16-16, 16-17, 16-18)",
@@ -3381,16 +3381,6 @@
       ]
     },
     {
-      "story": 40,
-      "missingHeadings": [
-        {
-          "key": "drafting",
-          "id": "3.3",
-          "enTitle": "Movement 2 Drafting"
-        }
-      ]
-    },
-    {
       "story": 47,
       "missingHeadings": [
         {
@@ -3401,5 +3391,380 @@
       ]
     }
   ],
-  "unplacedParagraphs": []
+  "unplacedParagraphs": [],
+  "divergentTransclusions": [
+    {
+      "story": 7,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_7.md",
+      "similarity": 0.9479
+    },
+    {
+      "story": 19,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_19.md",
+      "similarity": 0.9897
+    },
+    {
+      "story": 20,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_20.md",
+      "similarity": 0.9897
+    },
+    {
+      "story": 38,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_38.md",
+      "similarity": 0.7807
+    },
+    {
+      "story": 39,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_39.md",
+      "similarity": 0.8042
+    },
+    {
+      "story": 40,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_40.md",
+      "similarity": 0.8042
+    },
+    {
+      "story": 41,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_41.md",
+      "similarity": 0.8105
+    },
+    {
+      "story": 42,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_42.md",
+      "similarity": 0.8211
+    },
+    {
+      "story": 43,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_43.md",
+      "similarity": 0.8083
+    },
+    {
+      "story": 44,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_44.md",
+      "similarity": 0.8788
+    },
+    {
+      "story": 45,
+      "shared": "movement_2_drafting.md",
+      "variant": "movement_2_drafting_story_45.md",
+      "similarity": 0.7807
+    },
+    {
+      "story": 2,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_2.md",
+      "similarity": 0.9843
+    },
+    {
+      "story": 7,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_7.md",
+      "similarity": 0.9335
+    },
+    {
+      "story": 18,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_18.md",
+      "similarity": 0.9541
+    },
+    {
+      "story": 19,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_19.md",
+      "similarity": 0.9528
+    },
+    {
+      "story": 20,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_20.md",
+      "similarity": 0.9528
+    },
+    {
+      "story": 21,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_21.md",
+      "similarity": 0.9528
+    },
+    {
+      "story": 38,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_38.md",
+      "similarity": 0.9263
+    },
+    {
+      "story": 39,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_39.md",
+      "similarity": 0.9049
+    },
+    {
+      "story": 40,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_40.md",
+      "similarity": 0.9054
+    },
+    {
+      "story": 41,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_41.md",
+      "similarity": 0.9111
+    },
+    {
+      "story": 42,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_42.md",
+      "similarity": 0.9261
+    },
+    {
+      "story": 43,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_43.md",
+      "similarity": 0.9221
+    },
+    {
+      "story": 50,
+      "shared": "movement_3_checking.md",
+      "variant": "movement_3_checking_story_50.md",
+      "similarity": 0.9509
+    },
+    {
+      "story": 2,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_2.md",
+      "similarity": 0.9876
+    },
+    {
+      "story": 7,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_7.md",
+      "similarity": 0.9805
+    },
+    {
+      "story": 18,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_18.md",
+      "similarity": 0.99
+    },
+    {
+      "story": 19,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_19.md",
+      "similarity": 0.99
+    },
+    {
+      "story": 20,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_20.md",
+      "similarity": 0.99
+    },
+    {
+      "story": 21,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_21.md",
+      "similarity": 0.99
+    },
+    {
+      "story": 38,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_38.md",
+      "similarity": 0.8971
+    },
+    {
+      "story": 39,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_39.md",
+      "similarity": 0.9197
+    },
+    {
+      "story": 40,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_40.md",
+      "similarity": 0.9181
+    },
+    {
+      "story": 41,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_41.md",
+      "similarity": 0.9165
+    },
+    {
+      "story": 42,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_42.md",
+      "similarity": 0.9302
+    },
+    {
+      "story": 43,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_43.md",
+      "similarity": 0.8875
+    },
+    {
+      "story": 44,
+      "shared": "movement_4.md",
+      "variant": "movement_4_story_44.md",
+      "similarity": 0.9774
+    },
+    {
+      "story": 7,
+      "shared": "movement_5.md",
+      "variant": "movement_5_story_7.md",
+      "similarity": 0.9648
+    },
+    {
+      "story": 12,
+      "shared": "movement_5.md",
+      "variant": "movement_5_story_12.md",
+      "similarity": 0.9868
+    },
+    {
+      "story": 38,
+      "shared": "movement_5.md",
+      "variant": "movement_5_story_38.md",
+      "similarity": 0.8735
+    },
+    {
+      "story": 39,
+      "shared": "movement_5.md",
+      "variant": "movement_5_story_39.md",
+      "similarity": 0.8672
+    },
+    {
+      "story": 40,
+      "shared": "movement_5.md",
+      "variant": "movement_5_story_40.md",
+      "similarity": 0.8606
+    },
+    {
+      "story": 41,
+      "shared": "movement_5.md",
+      "variant": "movement_5_story_41.md",
+      "similarity": 0.8651
+    },
+    {
+      "story": 42,
+      "shared": "movement_5.md",
+      "variant": "movement_5_story_42.md",
+      "similarity": 0.8875
+    },
+    {
+      "story": 43,
+      "shared": "movement_5.md",
+      "variant": "movement_5_story_43.md",
+      "similarity": 0.8774
+    },
+    {
+      "story": 44,
+      "shared": "movement_5.md",
+      "variant": "movement_5_story_44.md",
+      "similarity": 0.9589
+    },
+    {
+      "story": 1,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_1.md",
+      "similarity": 0.9808
+    },
+    {
+      "story": 2,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_2.md",
+      "similarity": 0.9808
+    },
+    {
+      "story": 3,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_3.md",
+      "similarity": 0.9808
+    },
+    {
+      "story": 7,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_7.md",
+      "similarity": 0.9709
+    },
+    {
+      "story": 11,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_11.md",
+      "similarity": 0.9808
+    },
+    {
+      "story": 12,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_12.md",
+      "similarity": 0.9808
+    },
+    {
+      "story": 14,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_14.md",
+      "similarity": 0.9808
+    },
+    {
+      "story": 15,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_15.md",
+      "similarity": 0.9808
+    },
+    {
+      "story": 16,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_16.md",
+      "similarity": 0.9808
+    },
+    {
+      "story": 38,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_38.md",
+      "similarity": 0.8515
+    },
+    {
+      "story": 39,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_39.md",
+      "similarity": 0.8515
+    },
+    {
+      "story": 40,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_40.md",
+      "similarity": 0.8515
+    },
+    {
+      "story": 41,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_41.md",
+      "similarity": 0.8515
+    },
+    {
+      "story": 42,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_42.md",
+      "similarity": 0.8824
+    },
+    {
+      "story": 43,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_43.md",
+      "similarity": 0.8462
+    },
+    {
+      "story": 44,
+      "shared": "conclusion.md",
+      "variant": "conclusion_story_44.md",
+      "similarity": 0.9808
+    }
+  ],
+  "unexplainedFormatDeviations": []
 }

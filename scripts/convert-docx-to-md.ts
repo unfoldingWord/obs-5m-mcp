@@ -44,6 +44,10 @@ const ALLOWED_DIFFS_PATH = path.join(
   OUT_DIR,
   "docx-allowed-heading-diffs.json",
 );
+const ALLOWED_FORMAT_GAPS_PATH = path.join(
+  OUT_DIR,
+  "docx-allowed-format-gaps.json",
+);
 const FIXTURE_STORY1 = path.join(
   ROOT,
   "tests",
@@ -196,7 +200,7 @@ function skeletonFlags(storyMarkdown: string) {
     hasPersonalReflection:
       /^## (?:Personal Reflection|Refleksi Pribadi|4\b)/m.test(storyMarkdown),
     hasCommunityStudyInline:
-      /^#{1,2}\s+(?:Studi Komunitas|Community Study)/m.test(storyMarkdown),
+      /^#{1,2}\s+(?:Studi\s+Komunitas|Community\s+Study)/im.test(storyMarkdown),
     hasMovement2Tx: storyMarkdown.includes("![[movement_2_drafting]]"),
     hasMovement3Tx: storyMarkdown.includes("![[movement_3_checking]]"),
     hasMovement4Tx: storyMarkdown.includes("![[movement_4]]"),
@@ -293,6 +297,50 @@ function softMetrics(storyMarkdown: string, storyNum: number) {
     skeleton: skeletonFlags(storyMarkdown),
     storyNum,
   };
+}
+
+/** English-skeleton format checks for Indonesian output (finding C4.5). */
+function formatSkeletonDeviations(storyMarkdown: string): string[] {
+  const d: string[] = [];
+  const sk = skeletonFlags(storyMarkdown);
+  if (!sk.hasBiblicalInterpretation) d.push("missingBiblicalInterpretation");
+  if (!sk.hasTheologicalDialogue) d.push("missingTheologicalDialogue");
+  if (!sk.hasPersonalReflection) d.push("missingPersonalReflection");
+  if (!sk.hasCommunityStudyInline) d.push("missingCommunityStudyInline");
+  if (!sk.hasMovement2Tx) d.push("missingDraftingMarker");
+  if (!sk.hasMovement3Tx) d.push("missingCheckingMarker");
+  if (!sk.hasMovement4Tx) d.push("missingMinistryMarker");
+  if (!sk.hasMovement5Tx) d.push("missingMissionalMarker");
+  if (!sk.hasConclusionTx) d.push("missingConclusionMarker");
+
+  const hasTheoHead = /^###\s+Pertanyaan[- ]*pertanyaan\s+Teologis/im.test(
+    storyMarkdown,
+  );
+  const theoBlock =
+    storyMarkdown.split(/^###\s+Pertanyaan[- ]*pertanyaan\s+Teologis.*$/im)[1] ??
+    "";
+  const theoItems = [
+    ...(theoBlock.split(/^##\s+|^!\[\[/m)[0] ?? "").matchAll(/^\d+\.\s+/gm),
+  ];
+  if (!hasTheoHead || theoItems.length === 0) d.push("missingTheological");
+
+  const hasJournalHead = /^###\s+Refleksi Jurnal\s*$/im.test(storyMarkdown);
+  const journalBlock =
+    storyMarkdown.split(/^###\s+Refleksi Jurnal\s*$/im)[1] ?? "";
+  const journalItems = [
+    ...(journalBlock.split(/^##\s+|^!\[\[/m)[0] ?? "").matchAll(/^\d+\.\s+/gm),
+  ];
+  if (!hasJournalHead || journalItems.length === 0) d.push("missingJournal");
+
+  // Glued intro fragment (lowercase start): "##### bagaimana cerita itu sendiri…"
+  if (/^#####\s+bagaimana cerita itu sendiri/m.test(storyMarkdown)) {
+    d.push("discourseIntroMerged");
+  }
+  if (/^#####\s+Discourse\s*$/im.test(storyMarkdown)) {
+    d.push("inventedDiscourseHeading");
+  }
+  if (/\n\n$/.test(storyMarkdown)) d.push("trailingDoubleNewline");
+  return d;
 }
 
 async function main() {
@@ -431,6 +479,19 @@ async function main() {
     allowedByStory = {};
   }
 
+  type FormatGapAllow = {
+    stories?: Record<string, { checks?: string[]; reason?: string }>;
+  };
+  let formatGapAllow: FormatGapAllow = {};
+  try {
+    formatGapAllow = JSON.parse(
+      await readFile(ALLOWED_FORMAT_GAPS_PATH, "utf8"),
+    ) as FormatGapAllow;
+  } catch {
+    formatGapAllow = {};
+  }
+  const unexplainedFormat: Array<Record<string, unknown>> = [];
+
   const sharedTxCandidates: Record<string, SharedTxCandidate[]> = {};
   const qualityFlags: Array<Record<string, unknown>> = [];
   const unplacedByStory: Array<Record<string, unknown>> = [];
@@ -528,11 +589,37 @@ async function main() {
     }
 
     const metrics = softMetrics(storyMarkdown, storyNum);
+    const formatDevs = formatSkeletonDeviations(storyMarkdown);
+    const allowedFormat = new Set(
+      formatGapAllow.stories?.[String(storyNum)]?.checks ?? [],
+    );
+    const unexpectedFormat = formatDevs.filter((c) => !allowedFormat.has(c));
+    if (unexpectedFormat.length) {
+      unexplainedFormat.push({
+        story: storyNum,
+        deviations: unexpectedFormat,
+        allDeviations: formatDevs,
+      });
+    }
+    // ok=false when theological/journal counts are 0 but the source had those
+    // sections (parser saw the heading path) — unless allowlisted as source gap.
+    const countsBroken =
+      (metrics.theologicalCount === 0 &&
+        !allowedFormat.has("missingTheological") &&
+        /^###\s+Pertanyaan[- ]*pertanyaan\s+Teologis/im.test(storyMarkdown)) ||
+      (metrics.journalCount === 0 &&
+        !allowedFormat.has("missingJournal") &&
+        /^###\s+Refleksi Jurnal\s*$/im.test(storyMarkdown));
     const storyRow = {
       story: storyNum,
-      ok: converted.missingHeadings.length === 0 && contiguousFrames(frames),
+      ok:
+        converted.missingHeadings.length === 0 &&
+        contiguousFrames(frames) &&
+        !countsBroken &&
+        unexpectedFormat.length === 0,
       inputSource: "docx",
       softMetrics: metrics,
+      formatDeviations: formatDevs,
       missingHeadings: converted.missingHeadings,
       quality: flags,
     };
@@ -598,26 +685,8 @@ async function main() {
     }
   }
 
-  // Drop stale per-story TX
-  try {
-    const tFiles = await readdir(TRANS_DIR);
-    for (const f of tFiles) {
-      if (!f.endsWith(".md")) continue;
-      if (SHARED_TX.has(f)) continue;
-      if (
-        f.startsWith("community_study_") ||
-        /^(movement_2_drafting|movement_3_checking|movement_4|movement_5|conclusion)_story_\d+\.md$/.test(
-          f,
-        )
-      ) {
-        await unlink(path.join(TRANS_DIR, f));
-      }
-    }
-  } catch {
-    /* none */
-  }
-
-  let inlineCount = 0;
+  /** Divergent TX kept as files; story markers stay ![[shared]] (finding C4.11). */
+  const divergentTx: Array<Record<string, unknown>> = [];
   for (const [file, variants] of Object.entries(sharedTxCandidates)) {
     const best = pickBestSharedVariant(variants.map((v) => v.content));
     await writeFile(path.join(TRANS_DIR, file), best, "utf8");
@@ -629,24 +698,50 @@ async function main() {
     for (const { storyNum, content } of variants) {
       const sim = diceSimilarity(content, best);
       if (sim >= SHARED_TX_OVERRIDE_THRESHOLD) continue;
-      const storyPath = path.join(OUT_DIR, `obs_story_${storyNum}.md`);
-      let md = await readFile(storyPath, "utf8");
-      const from = `![[${base}]]`;
-      if (!md.includes(from)) continue;
-      const inlineBody = content.replace(/\r\n/g, "\n").trim() + "\n";
-      md = md.split(from).join(inlineBody.trimEnd());
-      await writeFile(storyPath, md, "utf8");
-      bundle.stories[String(storyNum)] = md;
-      inlineCount += 1;
+      const variantName = `${base}_story_${storyNum}.md`;
+      await writeFile(path.join(TRANS_DIR, variantName), content, "utf8");
+      bundle.transclusions[variantName] = content;
+      divergentTx.push({
+        story: storyNum,
+        shared: file,
+        variant: variantName,
+        similarity: Number(sim.toFixed(4)),
+      });
       console.log(
-        `  inline ${base} into obs_story_${storyNum}.md (Dice ${(sim * 100).toFixed(1)}%)`,
+        `  kept divergent ${variantName} (Dice ${(sim * 100).toFixed(1)}%); marker ![[${base}]] unchanged`,
       );
     }
   }
-  if (inlineCount) {
+  if (divergentTx.length) {
     console.log(
-      `Inlined ${inlineCount} divergent shared-section variant(s) into stories`,
+      `Preserved ${divergentTx.length} divergent shared-section variant(s) without replacing markers`,
     );
+  }
+
+  // Drop stale community_study_* / old variants; keep this run's divergent files.
+  try {
+    const tFiles = await readdir(TRANS_DIR);
+    const keepVariants = new Set(
+      divergentTx.map((d) => String(d.variant ?? "")),
+    );
+    for (const f of tFiles) {
+      if (!f.endsWith(".md")) continue;
+      if (SHARED_TX.has(f)) continue;
+      if (keepVariants.has(f)) continue;
+      if (f.startsWith("community_study_")) {
+        await unlink(path.join(TRANS_DIR, f));
+        continue;
+      }
+      if (
+        /^(movement_2_drafting|movement_3_checking|movement_4|movement_5|conclusion)_story_\d+\.md$/.test(
+          f,
+        )
+      ) {
+        await unlink(path.join(TRANS_DIR, f));
+      }
+    }
+  } catch {
+    /* none */
   }
 
   // Refresh bundle from disk
@@ -728,6 +823,8 @@ async function main() {
         ...compareReport,
         qualityFlags: mergedQualityFlags,
         unplacedParagraphs: mergedUnplaced,
+        divergentTransclusions: divergentTx,
+        unexplainedFormatDeviations: unexplainedFormat,
       },
       null,
       2,
@@ -740,6 +837,22 @@ async function main() {
     console.warn(
       `${mergedQualityFlags.length} story(ies) with quality flags (see compare/structure report)`,
     );
+  }
+  if (divergentTx.length) {
+    console.warn(
+      `${divergentTx.length} divergent TX variant(s) preserved (markers kept; see compare report)`,
+    );
+  }
+  if (unexplainedFormat.length) {
+    console.error(
+      `${unexplainedFormat.length} story(ies) with format deviations outside docx-allowed-format-gaps.json`,
+    );
+    for (const row of unexplainedFormat.slice(0, 12)) {
+      console.error(
+        `  story ${row.story}: ${(row.deviations as string[]).join(", ")}`,
+      );
+    }
+    process.exitCode = 1;
   }
   if (mergedUnplaced.length) {
     console.error(

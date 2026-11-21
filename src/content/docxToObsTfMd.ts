@@ -244,7 +244,8 @@ export function canonicalSectionIdFromTitle(text: string): string | null {
   if (/^Pemeriksaan Tim\b/i.test(t) || /^Pengecekan Tim\b/i.test(t)) {
     return "4.2";
   }
-  if (/^Naskah Awal(?:\s+Terjemahan)?/i.test(t)) return "3.3";
+  // "Naskah asli" is a known typo for "Naskah awal" (story 40)
+  if (/^Naskah (?:Awal|Asli)(?:\s+Terjemahan)?/i.test(t)) return "3.3";
   if (/^Refleksi Jurnal\b/i.test(t)) return "4.1";
   if (/^Refleksi Pribadi\b/i.test(t)) return "4";
   if (/^Praktik Pelayanan\b/i.test(t)) return "5";
@@ -356,10 +357,10 @@ function emitCanonicalHeading(
     const title = titleWithoutSectionNumber(t);
     return `${"#".repeat(lvl)} ${canonical} ${title}`;
   }
-  // Non-structure numbered heading (ministry sub-activities, etc.)
+  // Non-structure numbered heading (community activities, etc.) → always ###
   if (/^\d+\.\d+\s+\S/.test(t) && !/\d+\s*:\s*\d+/.test(t)) {
     const title = titleWithoutSectionNumber(t);
-    return `${"#".repeat(fallbackLevel || 3)} ${title}`;
+    return `### ${title}`;
   }
   if (isNumberedSectionHeading(t)) {
     const id = /^(\d+(?:\.\d+)?)/.exec(t)?.[1] ?? "0";
@@ -369,6 +370,26 @@ function emitCanonicalHeading(
   return `${"#".repeat(fallbackLevel)} ${t}`;
 }
 
+function stripOuterBoldMarkers(text: string): string {
+  // Whole-paragraph emphasis, optionally with trailing punctuation after the close mark
+  // (Word sometimes yields `**1 Studi Komunitas…**.`).
+  return text
+    .replace(/^\*\*(.+?)\*\*([.,;:!?…]?)\s*$/s, "$1$2")
+    .replace(/^\*(.+?)\*([.,;:!?…]?)\s*$/s, "$1$2")
+    .trim();
+}
+
+/**
+ * Heading cue text: drop emphasis marks that Word splits across runs
+ * (`**5 ** **Praktik Pelayanan…**` → `5 Praktik Pelayanan…`).
+ */
+function plainHeadingCue(text: string): string {
+  return stripOuterBoldMarkers(text)
+    .replace(/\*+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function emitParagraph(
   text: string,
   style: string,
@@ -376,34 +397,47 @@ function emitParagraph(
   isBold: boolean,
   sections: StructureSection[],
 ): string {
-  const t = text.trim();
+  // Strip a lone leading "*" left over from Word/markdown (story 33 etc.)
+  let t = text.trim().replace(/^\*(?!\*)(?![^*]*\*)/, "").trim();
   if (!t) return "";
-  if (/^(Title|Subtitle)$/i.test(style)) return t;
-  if (/^\d{2}-\d{2}$/.test(t)) return t;
+  if (/^(Title|Subtitle)$/i.test(style)) return stripOuterBoldMarkers(t);
+  const plainForCue = plainHeadingCue(t);
+  if (/^\d{2}-\d{2}$/.test(plainForCue)) return plainForCue;
 
   // Heading style: only known section headings become markdown headings.
   // Verse / body paragraphs wrongly tagged HeadingN stay as plain text.
   if (level != null) {
-    if (isNumberedSectionHeading(t) || canonicalSectionIdFromTitle(t)) {
-      return emitCanonicalHeading(t, level, sections);
+    if (
+      isNumberedSectionHeading(plainForCue) ||
+      canonicalSectionIdFromTitle(plainForCue)
+    ) {
+      return emitCanonicalHeading(plainForCue, level, sections);
     }
     // HeadingN + "1.1 …" activity lines: keep as headings even when the
     // activity title lacks a keyword cue (still reject verse citations).
-    if (/^\d+\.\d+\s+\S/.test(t) && !/\d+\s*:\s*\d+/.test(t)) {
-      return emitCanonicalHeading(t, level, sections);
+    if (/^\d+\.\d+\s+\S/.test(plainForCue) && !/\d+\s*:\s*\d+/.test(plainForCue)) {
+      return emitCanonicalHeading(plainForCue, level, sections);
+    }
+    // Heading4+ subheads inside drafting/checking/ministry (TX)
+    if (level >= 4) {
+      return `#### ${titleWithoutSectionNumber(plainForCue)}`;
     }
     return t;
   }
 
   // Plain / bold fallback: numbered structure headings
-  if (isNumberedSectionHeading(t)) {
-    return emitCanonicalHeading(t, 2, sections);
+  if (isNumberedSectionHeading(plainForCue)) {
+    return emitCanonicalHeading(plainForCue, 2, sections);
   }
 
   // Unnumbered titles (common when Heading styles were lost; require bold)
-  const inferredId = inferUnnumberedSectionId(t);
+  const inferredId = inferUnnumberedSectionId(plainForCue);
   if (inferredId && isBold) {
-    return emitCanonicalHeading(t, levelForSectionId(inferredId, sections), sections);
+    return emitCanonicalHeading(
+      plainForCue,
+      levelForSectionId(inferredId, sections),
+      sections,
+    );
   }
 
   return t;
@@ -424,6 +458,128 @@ function paragraphVisibleText(pXml: string): string {
     }
   }
   return out;
+}
+
+function wItalicIsOn(tagXml: string): boolean {
+  const m = /<w:i\b([^>]*?)\s*\/>/.exec(tagXml);
+  if (!m) return false;
+  const attrs = m[1] ?? "";
+  const val = /\bw:val="([^"]*)"/i.exec(attrs)?.[1]?.toLowerCase();
+  if (val === "0" || val === "false" || val === "off") return false;
+  return true;
+}
+
+/**
+ * Visible text with markdown emphasis from run properties (`**bold**`, `*italic*`).
+ * Tabs → space; soft breaks → newline.
+ */
+function paragraphRichText(pXml: string): string {
+  let out = "";
+  let openBold = false;
+  let openItalic = false;
+  const closeMarks = () => {
+    if (openItalic) {
+      out += "*";
+      openItalic = false;
+    }
+    if (openBold) {
+      out += "**";
+      openBold = false;
+    }
+  };
+  const setMarks = (wantBold: boolean, wantItalic: boolean) => {
+    if (openItalic && !wantItalic) {
+      out += "*";
+      openItalic = false;
+    }
+    if (openBold && !wantBold) {
+      out += "**";
+      openBold = false;
+    }
+    if (wantBold && !openBold) {
+      out += "**";
+      openBold = true;
+    }
+    if (wantItalic && !openItalic) {
+      out += "*";
+      openItalic = true;
+    }
+  };
+
+  for (const m of pXml.matchAll(/<w:r\b[\s\S]*?<\/w:r>/g)) {
+    const piece = m[0]!;
+    const rPr = /<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/.exec(piece)?.[1] ?? "";
+    const isBold = xmlHasEnabledBold(rPr);
+    const isItalic = [...rPr.matchAll(/<w:i\b[^>]*\/>/g)].some((x) =>
+      wItalicIsOn(x[0]!),
+    );
+    let text = "";
+    for (const tm of piece.matchAll(
+      /<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>|<w:t\b[^>]*>([^<]*)<\/w:t>/g,
+    )) {
+      const full = tm[0]!;
+      if (full.startsWith("<w:tab")) text += " ";
+      else if (full.startsWith("<w:br")) text += "\n";
+      else text += decodeXmlEntities(tm[1] ?? "");
+    }
+    if (!text) continue;
+    const chunks = text.split("\n");
+    for (let i = 0; i < chunks.length; i++) {
+      if (i > 0) {
+        closeMarks();
+        out += "\n";
+      }
+      const chunk = chunks[i]!;
+      if (!chunk) continue;
+      setMarks(isBold, isItalic);
+      out += chunk;
+    }
+  }
+  closeMarks();
+  const trimmed = out.trim();
+  // Never wrap bare frame ids — parseFrameBlocks needs plain NN-NN lines.
+  if (/^\d{2}-\d{2}$/.test(stripOuterBoldMarkers(trimmed))) {
+    return stripOuterBoldMarkers(trimmed);
+  }
+  const pPr = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/.exec(pXml)?.[1] ?? "";
+  if (pPr && xmlHasEnabledBold(pPr) && !/\*\*/.test(out) && trimmed) {
+    out = `**${trimmed}**`;
+  }
+  return out;
+}
+
+function paragraphHasNumPr(pXml: string): { numId: string } | null {
+  if (!/<w:numPr\b/.test(pXml)) return null;
+  const numId = /w:numId[^>]*w:val="([^"]+)"/.exec(pXml)?.[1] ?? "0";
+  return { numId };
+}
+
+/** True when this paragraph text should become a structure/activity heading. */
+function wouldEmitAsHeading(
+  text: string,
+  style: string,
+  level: number | null,
+  isBold: boolean,
+  _sections: StructureSection[],
+): boolean {
+  const plain = plainHeadingCue(text);
+  if (!plain) return false;
+  if (/^(Title|Subtitle)$/i.test(style)) return false;
+  if (/^\d{2}-\d{2}$/.test(plain)) return false;
+  if (level != null) {
+    if (isNumberedSectionHeading(plain) || canonicalSectionIdFromTitle(plain)) {
+      return true;
+    }
+    if (/^\d+\.\d+\s+\S/.test(plain) && !/\d+\s*:\s*\d+/.test(plain)) {
+      return true;
+    }
+    if (level >= 4) return true;
+    return false;
+  }
+  if (isNumberedSectionHeading(plain)) return true;
+  const inferred = inferUnnumberedSectionId(plain);
+  if (inferred && isBold) return true;
+  return false;
 }
 
 /**
@@ -513,28 +669,48 @@ export function extractDocxPlainText(
     structureMap?.sections ?? loadStructureMap("id").sections;
 
   const lines: string[] = [];
+  const listCounters = new Map<string, number>();
   for (const p of xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)) {
-    const block = p[0];
+    const block = p[0]!;
     const style = /w:pStyle\s+w:val="([^"]+)"/.exec(block)?.[1] ?? "";
     const outlineOnP = /w:outlineLvl\s+w:val="(\d+)"/.exec(block);
-    const texts = paragraphVisibleText(block);
+    const texts = paragraphRichText(block);
     if (!texts.trim()) continue;
     let level = headingLevelForStyle(style, outlineMap);
     if (level == null && outlineOnP) {
       level = Number.parseInt(outlineOnP[1]!, 10) + 1;
     }
     const isBold = paragraphIsBold(block);
+    const numPr = paragraphHasNumPr(block);
     // Soft breaks inside a paragraph become separate logical lines
     for (const chunk of texts.split(/\n/)) {
+      let chunkText = chunk;
+      if (
+        numPr &&
+        chunkText.trim() &&
+        !wouldEmitAsHeading(chunkText, style, level, isBold, sections) &&
+        !/^\d+\.\s+/.test(plainHeadingCue(chunkText))
+      ) {
+        const n = (listCounters.get(numPr.numId) ?? 0) + 1;
+        listCounters.set(numPr.numId, n);
+        const trimmed = chunkText.trimStart();
+        const leadWs = chunkText.slice(0, chunkText.length - trimmed.length);
+        chunkText = `${leadWs}${n}. ${trimmed}`;
+      }
       const emitted = emitParagraphLines(
-        chunk,
+        chunkText,
         style,
         level,
         isBold,
         sections,
       );
       for (const line of emitted) {
-        if (line) lines.push(line);
+        if (line) {
+          lines.push(line);
+          // Headings separate lists — avoid carrying a numId across sections
+          // when Word reuses ids (or when tests share one id).
+          if (/^#{1,9}\s+/.test(line)) listCounters.clear();
+        }
       }
     }
   }

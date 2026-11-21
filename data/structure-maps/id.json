@@ -81,7 +81,7 @@
       "key": "drafting",
       "id": "3.3",
       "enTitle": "Movement 2 Drafting",
-      "level": 1,
+      "level": 3,
       "packaging": "transclusion"
     },
     {
@@ -100,28 +100,28 @@
       "key": "checking",
       "id": "4.2",
       "enTitle": "Movement 3 Checking",
-      "level": 1,
+      "level": 3,
       "packaging": "transclusion"
     },
     {
       "key": "ministry",
       "id": "5",
       "enTitle": "Ministry Practice",
-      "level": 1,
+      "level": 2,
       "packaging": "transclusion"
     },
     {
       "key": "missional",
       "id": "6",
       "enTitle": "Missional Outreach",
-      "level": 1,
+      "level": 2,
       "packaging": "transclusion"
     },
     {
       "key": "conclusion",
       "id": "7",
       "enTitle": "Conclusion",
-      "level": 1,
+      "level": 2,
       "packaging": "transclusion"
     }
   ],
