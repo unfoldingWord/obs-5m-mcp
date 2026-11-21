@@ -1,6 +1,6 @@
 {
   "language": "id",
-  "generatedAt": "2026-11-21T01:53:33.448Z",
+  "generatedAt": "2026-11-21T02:25:37.694Z",
   "source": "docx",
   "stories": [
     {
@@ -434,8 +434,7 @@
         "storyNum": 14
       },
       "formatDeviations": [
-        "missingJournal",
-        "subtitleNotStoryTitle"
+        "missingJournal"
       ],
       "missingHeadings": [
         {
@@ -1010,9 +1009,7 @@
         },
         "storyNum": 32
       },
-      "formatDeviations": [
-        "subtitleNotStoryTitle"
-      ],
+      "formatDeviations": [],
       "missingHeadings": [],
       "quality": {}
     },
@@ -1458,9 +1455,7 @@
         },
         "storyNum": 45
       },
-      "formatDeviations": [
-        "subtitleNotStoryTitle"
-      ],
+      "formatDeviations": [],
       "missingHeadings": [],
       "quality": {}
     },
@@ -1553,9 +1548,7 @@
         },
         "storyNum": 48
       },
-      "formatDeviations": [
-        "subtitleNotStoryTitle"
-      ],
+      "formatDeviations": [],
       "missingHeadings": [],
       "quality": {}
     },
@@ -1617,9 +1610,7 @@
         },
         "storyNum": 50
       },
-      "formatDeviations": [
-        "subtitleNotStoryTitle"
-      ],
+      "formatDeviations": [],
       "missingHeadings": [],
       "quality": {}
     }
