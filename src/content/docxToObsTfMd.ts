@@ -13,7 +13,7 @@ import {
   type ConvertPdfOptions,
   type ConvertPdfResult,
 } from "./pdfToObsTfMd.js";
-import { unitForStory } from "./devotionalUnits.js";
+import { spaceMarkdownBlocks, unitForStory } from "./devotionalUnits.js";
 import { locateStructureSections } from "./sectionLocator.js";
 import {
   loadStructureMap,
@@ -48,6 +48,16 @@ export interface ConvertDocxResult extends ConvertPdfResult {
   plainText: string;
 }
 
+/** One unzip per docx buffer (convert reads the same bytes several times). */
+const unzipCache = new WeakMap<Uint8Array, Record<string, Uint8Array>>();
+function unzipDocx(bytes: Uint8Array): Record<string, Uint8Array> {
+  const hit = unzipCache.get(bytes);
+  if (hit) return hit;
+  const parts = unzipSync(bytes);
+  unzipCache.set(bytes, parts);
+  return parts;
+}
+
 /** Unescape Word markdown escapes seen in some exports (`\!`, `\[`, `\]`). */
 export function unescapeDocxText(text: string): string {
   return text.replace(/\\([![\]])/g, "$1");
@@ -68,7 +78,7 @@ export function normalizeCoverageText(text: string): string {
 export function extractDocxParagraphTexts(docxBytes: Uint8Array): string[] {
   let parts: Record<string, Uint8Array>;
   try {
-    parts = unzipSync(docxBytes);
+    parts = unzipDocx(docxBytes);
   } catch {
     return [];
   }
@@ -483,6 +493,13 @@ function paragraphRichText(pXml: string): string {
   let out = "";
   let openBold = false;
   let openItalic = false;
+  // Whitespace at a run edge is held back so emphasis marks hug the words
+  // (`**term.** guidance`, never `**term. **guidance`).
+  let pendingWs = "";
+  const flushWs = () => {
+    out += pendingWs;
+    pendingWs = "";
+  };
   const closeMarks = () => {
     if (openItalic) {
       out += "*";
@@ -492,6 +509,7 @@ function paragraphRichText(pXml: string): string {
       out += "**";
       openBold = false;
     }
+    flushWs();
   };
   const setMarks = (wantBold: boolean, wantItalic: boolean) => {
     if (openItalic && !wantItalic) {
@@ -499,9 +517,15 @@ function paragraphRichText(pXml: string): string {
       openItalic = false;
     }
     if (openBold && !wantBold) {
+      // Closing bold also closes italic nested inside it
+      if (openItalic) {
+        out += "*";
+        openItalic = false;
+      }
       out += "**";
       openBold = false;
     }
+    flushWs();
     if (wantBold && !openBold) {
       out += "**";
       openBold = true;
@@ -537,8 +561,12 @@ function paragraphRichText(pXml: string): string {
       }
       const chunk = chunks[i]!;
       if (!chunk) continue;
+      const edge = /^(\s*)([\s\S]*?)(\s*)$/.exec(chunk)!;
+      pendingWs += edge[1]!;
+      if (!edge[2]) continue; // whitespace-only run: no emphasis of its own
       setMarks(isBold, isItalic);
-      out += chunk;
+      out += edge[2]!;
+      pendingWs = edge[3]!;
     }
   }
   closeMarks();
@@ -655,7 +683,7 @@ export function extractDocxPlainText(
 ): string {
   let parts: Record<string, Uint8Array>;
   try {
-    parts = unzipSync(docxBytes);
+    parts = unzipDocx(docxBytes);
   } catch (err) {
     throw new Error(
       `Invalid docx (not a zip): ${err instanceof Error ? err.message : err}`,
@@ -676,6 +704,8 @@ export function extractDocxPlainText(
 
   const lines: string[] = [];
   const listCounters = new Map<string, number>();
+  /** Structure id of the section being read (from the last canonical heading). */
+  let currentSection = "";
   for (const p of xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)) {
     const block = p[0]!;
     const style = /w:pStyle\s+w:val="([^"]+)"/.exec(block)?.[1] ?? "";
@@ -688,13 +718,30 @@ export function extractDocxPlainText(
     }
     const isBold = paragraphIsBold(block);
     const numPr = paragraphHasNumPr(block);
+    // Observation / translation questions: a Heading4+ style on a question or
+    // a translation term is Word noise (story 42), not a subheading — only
+    // the frame ids are headings there.
+    const inQuestionSection =
+      currentSection === "2.1" || currentSection === "2.2";
+    if (
+      level != null &&
+      level >= 4 &&
+      inQuestionSection &&
+      !/^\d{2}-\d{2}\b/.test(plainHeadingCue(texts)) &&
+      !wouldEmitAsHeadingIgnoringLevel4(texts)
+    ) {
+      level = null;
+    }
     // Soft breaks inside a paragraph become separate logical lines
+    let afterFrameId = false;
     for (const chunk of texts.split(/\n/)) {
       let chunkText = chunk;
+      // `23-08<br>Apa…?`: text after a bare frame id is body, not a heading
+      const chunkLevel = afterFrameId ? null : level;
       if (
         numPr &&
         chunkText.trim() &&
-        !wouldEmitAsHeading(chunkText, style, level, isBold, sections) &&
+        !wouldEmitAsHeading(chunkText, style, chunkLevel, isBold, sections) &&
         !/^\d+\.\s+/.test(plainHeadingCue(chunkText))
       ) {
         const n = (listCounters.get(numPr.numId) ?? 0) + 1;
@@ -706,21 +753,127 @@ export function extractDocxPlainText(
       const emitted = emitParagraphLines(
         chunkText,
         style,
-        level,
+        chunkLevel,
         isBold,
         sections,
       );
       for (const line of emitted) {
         if (line) {
           lines.push(line);
+          if (/^\d{2}-\d{2}$/.test(line)) afterFrameId = true;
           // Headings separate lists — avoid carrying a numId across sections
           // when Word reuses ids (or when tests share one id).
-          if (/^#{1,9}\s+/.test(line)) listCounters.clear();
+          if (/^#{1,9}\s+/.test(line)) {
+            listCounters.clear();
+            const id = /^#{1,9}\s+(\d(?:\.\d+)?)\s/.exec(line)?.[1];
+            if (id && canonicalSectionIdFromTitle(line)) currentSection = id;
+          }
         }
       }
     }
   }
   return ensureJournalSection(lines.join("\n") + "\n");
+}
+
+/** Section/activity headings that must stay headings even inside 2.1/2.2. */
+function wouldEmitAsHeadingIgnoringLevel4(text: string): boolean {
+  const plain = plainHeadingCue(text);
+  return isNumberedSectionHeading(plain) || canonicalSectionIdFromTitle(plain) != null;
+}
+
+const BRAND_TITLE_RE = /^(?:Cerita Alkitab Terbuka|A?lkitab Bergambar(?: Untuk Semua)?)$/i;
+
+/**
+ * Story title for the front-matter `subtitle:` (English: `subtitle: The
+ * Creation`). The docx header's second line (Subtitle style, or the first
+ * line after the brand Title), else the text after `0.4 Cerita Alkitab
+ * (Terbuka):`. A leading story number (`12. `) is dropped.
+ */
+export function docxStoryTitle(docxBytes: Uint8Array): string | null {
+  let parts: Record<string, Uint8Array>;
+  try {
+    parts = unzipDocx(docxBytes);
+  } catch {
+    return null;
+  }
+  const docEntry = parts["word/document.xml"] ?? parts["word\\document.xml"];
+  if (!docEntry) return null;
+  const xml = new TextDecoder().decode(docEntry);
+  const clean = (t: string) =>
+    normalizeCoverageText(t)
+      .replace(/\*+/g, "")
+      .replace(/^\d{1,2}\.\s+/, "")
+      .trim();
+  let headerLine: string | null = null;
+  let fromStoryHeading: string | null = null;
+  let inHeader = true;
+  for (const p of xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)) {
+    const block = p[0]!;
+    const text = clean(paragraphVisibleText(block));
+    if (!text) continue;
+    const style = /w:pStyle\s+w:val="([^"]+)"/.exec(block)?.[1] ?? "";
+    if (inHeader) {
+      if (/^(?:0\s+)?Pengantar$/i.test(text)) {
+        inHeader = false;
+      } else if (/^Subtitle$/i.test(style)) {
+        headerLine ??= text;
+      } else if (!/^Title$/i.test(style) && !BRAND_TITLE_RE.test(text)) {
+        headerLine ??= text;
+      }
+    }
+    const story = /^(?:0\.4\s+)?Cerita Alkitab(?:\s+Terbuka)?\s*:\s*(.+)$/i.exec(
+      text,
+    );
+    if (story && !fromStoryHeading) {
+      fromStoryHeading = story[1]!.trim();
+      break;
+    }
+  }
+  return headerLine || fromStoryHeading;
+}
+
+/** Known shared-section subheadings (English `####` positions). */
+const TX_SUBHEADS: RegExp[] = [
+  /^Membuat Pertanyaan Pemeriksaan$/i,
+  /^Contoh Pertanyaan (?:Penerjemahan|Pemeriksaan) \d+$/i,
+  /^Pendekatan Pemeriksaan$/i,
+  /^Mencatat Umpan Balik(?:\/Masukan)?$/i,
+  /^Diskusikan dan Revisi$/i,
+  /^Mencatat Keputusan Terjemahan$/i,
+  /^Membuat Naskah Awal Terjemahan$/i,
+  /^Menyusun Rangkuman Refleksi$/i,
+  /^Pertanyaan-Pertanyaan (?:Pemeriksaan|Pengecekan) Tim$/i,
+];
+
+/** Bold field labels of the ministry/missional blocks (English `**Label**:`). */
+const TX_LABEL_RE =
+  /^(?:\*\*)?((?:Persiapan|Penerapan|Refleksi) (?:Pelayanan|Kesaksian))(?:\*\*)?\s*:\s*(?:\*\*)?\s*/i;
+
+
+/**
+ * Shared transclusion (drafting/checking/ministry/missional/conclusion):
+ * restore the English `####` subheads and `**Label**:` fields that Word
+ * only styled as italic/plain, then space blocks like English.
+ */
+export function normalizeSharedTransclusion(md: string): string {
+  const lines = md.replace(/\r\n/g, "\n").split("\n");
+  const out = lines.map((line) => {
+    const t = line.trim();
+    if (!t || /^#{1,9}\s/.test(t)) return line;
+    const bare = t
+      .replace(/^\*{1,2}(.+?)\*{1,2}$/, "$1")
+      .replace(/:\s*$/, "")
+      .trim();
+    if (bare.length <= 60 && TX_SUBHEADS.some((re) => re.test(bare))) {
+      return `#### ${bare}`;
+    }
+    const label = TX_LABEL_RE.exec(t);
+    if (label) {
+      return `**${label[1]}**: ${t.slice(label[0].length)}`;
+    }
+    return line;
+  });
+  return `${spaceMarkdownBlocks(out.join("\n")).trim()}\n`;
 }
 
 function findMissingHeadings(
@@ -768,10 +921,17 @@ export function convertDocxToObsTfMd(
       options.forcedDocTitle ??
       (englishShape ? "Cerita Alkitab Terbuka" : undefined),
     devotionalUnit: unit ?? undefined,
+    forcedSubtitle: docxStoryTitle(options.docxBytes) ?? undefined,
+    sourceKind: "docx",
   };
   const converted = convertPdfTextToObsTfMd(pdfOpts);
+  const transclusions: Record<string, string> = {};
+  for (const [file, body] of Object.entries(converted.transclusions)) {
+    transclusions[file] = normalizeSharedTransclusion(body);
+  }
   return {
     ...converted,
+    transclusions,
     missingHeadings,
     plainText,
   };

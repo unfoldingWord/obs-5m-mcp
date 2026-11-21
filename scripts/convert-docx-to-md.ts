@@ -35,6 +35,10 @@ import {
 } from "../src/content/devotionalUnits.js";
 import { countTranslationTerms } from "../src/content/pdfToObsTfMd.js";
 import {
+  loadEnglishSkeleton,
+  storyFormatDeviations,
+} from "../src/content/docxFormatCheck.js";
+import {
   buildDcsStructureProfile,
   loadStructureMap,
 } from "../src/content/structureMap.js";
@@ -551,6 +555,8 @@ async function main() {
     formatGapAllow = {};
   }
   const unexplainedFormat: Array<Record<string, unknown>> = [];
+  /** Fixed English skeleton per story (subtitle, list counts, page breaks). */
+  const englishSkeleton = loadEnglishSkeleton();
 
   const sharedTxCandidates: Record<string, SharedTxCandidate[]> = {};
   const qualityFlags: Array<Record<string, unknown>> = [];
@@ -673,7 +679,14 @@ async function main() {
     }
 
     const metrics = softMetrics(storyMarkdown, storyNum);
-    const formatDevs = formatSkeletonDeviations(storyMarkdown);
+    const english = englishSkeleton[String(storyNum)];
+    const formatDevs = [
+      ...formatSkeletonDeviations(storyMarkdown).filter(
+        // Superseded by the per-story English comparison below
+        (c) => !(english && c === "pageBreakLandmarkMismatch"),
+      ),
+      ...storyFormatDeviations(storyMarkdown, { english }),
+    ];
     const allowedFormat = new Set(
       formatGapAllow.stories?.[String(storyNum)]?.checks ?? [],
     );

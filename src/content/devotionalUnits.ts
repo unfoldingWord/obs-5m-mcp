@@ -81,7 +81,7 @@ export function formatCommunityStudyBody(body: string): string {
 
     if (!metaDone && metaCount < 3) {
       const meta = t.match(
-        /^(?:\d+\.\s*)?(?:\*\*)?(Pokok Pikiran Utama|Ayat kunci|Ayat Kunci|Key Passage|Sesi Utama|Main Session)(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.+)$/i,
+        /^(?:\d+\.\s*)?(?:\*\*)?(Pokok Pikiran Utama|Ayat(?:-ayat)? [Kk]unci|Key Passage|Sesi Utama|Main Session)(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.+)$/i,
       );
       if (meta) {
         const label = meta[1]!.replace(/\s+/g, " ").trim();
@@ -111,7 +111,38 @@ export function formatCommunityStudyBody(body: string): string {
     out.push(t);
   }
 
-  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return spaceMarkdownBlocks(out.join("\n"));
+}
+
+/**
+ * en_obs-tf block spacing (devotionals and shared transclusions): a blank
+ * line between blocks, a heading directly followed by its first paragraph,
+ * consecutive list items (`-` / `1.`) kept together.
+ */
+export function spaceMarkdownBlocks(md: string): string {
+  const lines = md
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .filter((l) => l.trim() !== "");
+  const isList = (l: string) => /^(?:\d+\.|-)\s/.test(l.trim());
+  const isHeading = (l: string) => /^#{1,9}\s/.test(l);
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const prev = lines[i - 1];
+    if (prev !== undefined) {
+      const together =
+        (isList(prev) && isList(line)) ||
+        (isHeading(prev) &&
+          !isHeading(line) &&
+          !isList(line) &&
+          !line.startsWith(">"));
+      if (!together) out.push("");
+    }
+    out.push(line);
+  }
+  return out.join("\n").trim();
 }
 
 /** Build `## Studi Komunitas: …` section for a unit file. */
@@ -148,7 +179,8 @@ export function buildDevotionalUnitFile(options: {
     "",
     options.headerIntroLine.trimEnd(),
     "",
-    ...options.sections.map((s) => s.trimEnd()),
+    // Blank line between story sections (`…text\n\n## Studi Komunitas: …`)
+    ...options.sections.flatMap((s) => [s.trimEnd(), ""]),
   ];
   return `${parts.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
 }

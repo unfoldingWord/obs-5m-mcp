@@ -47,6 +47,14 @@ export interface ConvertPdfOptions {
   forcedDocTitle?: string;
   /** Insert `<!-- page break -->` at English skeleton positions. */
   pageBreaks?: boolean;
+  /** Front-matter subtitle (story title) when the caller knows it (docx). */
+  forcedSubtitle?: string;
+  /**
+   * `docx`: one source paragraph per line with real emphasis, so paragraph
+   * structure, bold terms and Heading-styled discourse questions can be
+   * trusted. Default `pdf` keeps the PDF pipeline unchanged.
+   */
+  sourceKind?: "pdf" | "docx";
 }
 
 export interface ConvertPdfResult {
@@ -145,6 +153,21 @@ type FallbackPack = (typeof FALLBACKS)[keyof typeof FALLBACKS];
 
 function fallbacksFor(language: string): FallbackPack {
   return language === "id" ? FALLBACKS.id : FALLBACKS.en;
+}
+
+/**
+ * Front-matter scalar: plain when YAML reads it back unchanged (English
+ * `subtitle: The Creation`), otherwise a double-quoted (JSON-compatible) string.
+ */
+export function yamlScalar(value: string): string {
+  const v = value.replace(/\s+/g, " ").trim();
+  const plainSafe =
+    v.length > 0 &&
+    !/^[-?:,[\]{}#&*!|>'"%@`]/.test(v) &&
+    !/:\s|:$|\s#/.test(v) &&
+    !/^(?:true|false|yes|no|on|off|null|~|[-+]?\d[\d_.,eE+-]*)$/i.test(v) &&
+    !/[\u0000-\u001f\\]/.test(v);
+  return plainSafe ? v : JSON.stringify(v);
 }
 
 /** Strip YAML frontmatter from font-aware plain MD inputs. */
@@ -320,8 +343,26 @@ function extractBibleSource(frameSection: string): string | null {
   const m =
     /Sebuah [Cc]erita Alkitab dari:\s*(.+)$/im.exec(frameSection) ||
     /A Bible story from:\s*(.+)$/im.exec(frameSection);
-  return m ? m[1].trim() : null;
+  return m ? m[1].trim().replace(/\*+$/, "").trim() : null;
 }
+
+/**
+ * Docx reference line with the source wording (`Sebuah Cerita…`, `Cerita…`,
+ * `Kisah Alkitab dari:`), emphasis and a trailing period removed.
+ */
+function extractDocxBibleLine(frameSection: string): string | null {
+  const m =
+    /^\**\s*((?:Sebuah\s+)?(?:Cerita|Kisah)\s+Alkitab\s+dari:)\s*(.+?)\s*$/im.exec(
+      frameSection,
+    );
+  if (!m) return null;
+  const ref = m[2]!.replace(/\*+/g, "").replace(/\.\s*$/, "").trim();
+  return ref ? `${m[1]!.replace(/\s+/g, " ")} ${ref}` : null;
+}
+
+/** Strip the reference line (and anything after it) from frame text. */
+const DOCX_BIBLE_LINE_RE =
+  /\**\s*(?:Sebuah\s+)?(?:Cerita|Kisah)\s+Alkitab\s+dari:[\s\S]*$/i;
 
 function extractCommunityTitle(
   text: string,
@@ -354,6 +395,8 @@ interface FrameBlock {
   id: string;
   index: number;
   text: string;
+  /** Source paragraphs (docx: one per line). */
+  paragraphs: string[];
 }
 
 function frameMarkerRegex(storyNum: number): RegExp {
@@ -365,7 +408,11 @@ function frameMarkerRegex(storyNum: number): RegExp {
   );
 }
 
-function parseFrameBlocks(section: string, storyNum: number): FrameBlock[] {
+function parseFrameBlocks(
+  section: string,
+  storyNum: number,
+  docx = false,
+): FrameBlock[] {
   const pad = String(storyNum).padStart(2, "0");
   const re = frameMarkerRegex(storyNum);
   const matches = [...section.matchAll(re)];
@@ -380,7 +427,7 @@ function parseFrameBlocks(section: string, storyNum: number): FrameBlock[] {
         : section.length;
     let body = section.slice(start, end).trim();
     body = body
-      .replace(/Sebuah [Cc]erita Alkitab dari:[\s\S]*$/i, "")
+      .replace(docx ? DOCX_BIBLE_LINE_RE : /Sebuah [Cc]erita Alkitab dari:[\s\S]*$/i, "")
       .replace(/A Bible story from:[\s\S]*$/i, "")
       .trim();
     if (frames.some((f) => f.index === index)) continue;
@@ -388,6 +435,10 @@ function parseFrameBlocks(section: string, storyNum: number): FrameBlock[] {
       id: `${pad}-${String(index).padStart(2, "0")}`,
       index,
       text: reflow(body),
+      paragraphs: body
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean),
     });
   }
   return frames;
@@ -540,6 +591,7 @@ function parseTranslationMd(
   storyNum: number,
   heading = "### Translation Questions",
   language = "en",
+  docx = false,
 ): string {
   const pad = String(storyNum).padStart(2, "0");
   const re = frameMarkerRegex(storyNum);
@@ -564,13 +616,18 @@ function parseTranslationMd(
         : section.length;
     const body = section.slice(start, end).trim();
     parts.push(`#### ${id}`, "");
+    const boldItems = docx ? docxBoldTermParagraphs(body) : null;
+    if (boldItems) {
+      for (const item of boldItems) parts.push(item, "");
+      continue;
+    }
     const terms = splitTranslationTerms(body);
     if (!terms.length && body) {
       parts.push(reflow(body), "");
     } else {
       for (const t of terms) {
         if (t.guidance) {
-          parts.push(`**${t.term}** ${t.guidance}`, "");
+          parts.push(`**${t.term.replace(/\*\*/g, "")}** ${t.guidance}`, "");
         } else {
           parts.push(t.term, "");
         }
@@ -578,6 +635,34 @@ function parseTranslationMd(
     }
   }
   return parts.join("\n");
+}
+
+/**
+ * Docx translation questions whose term is already bold in Word
+ * (`[B]term.[/B] guidance…`): keep each paragraph as written — English shape
+ * `**term** guidance` — instead of re-splitting (which produced `****`).
+ * A paragraph that only continues the previous one (no bold start, previous
+ * one not finished) is joined to it. Returns null when no paragraph starts
+ * with a bold term (story 42: fall back to the term splitter).
+ */
+function docxBoldTermParagraphs(body: string): string[] | null {
+  const lines = body
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!lines.some((l) => /^\*\*[^*]/.test(l))) return null;
+  const items: string[] = [];
+  for (const line of lines) {
+    const prev = items[items.length - 1];
+    const continues =
+      prev !== undefined &&
+      !/^\*\*/.test(line) &&
+      (/^[a-zà-ÿ]/u.test(line) || !/[.?!…]["'”’)]*$/u.test(prev));
+    if (continues) items[items.length - 1] = `${prev} ${line}`;
+    // `[B]Allah[/B]. Istilah…` → `**Allah.** Istilah…` (term period inside)
+    else items.push(line.replace(/^\*\*([^*]+?)\*\*([.!])(?=\s|$)/, "**$1$2**"));
+  }
+  return items;
 }
 
 /** Capital words that typically open translation-term guidance (not title case in the term). */
@@ -870,6 +955,91 @@ function parseDiscourseMd(
   return parts.join("\n");
 }
 
+/** Frame references like `(14-1, 14-2)` / `(33-05)` (one or two digits). */
+const DISCOURSE_REF = String.raw`\(\s*\d{1,2}-\d{1,2}[^)]*\)`;
+const INTERROGATIVE_START =
+  /^(?:Bagaimana|Bagaimanakah|Apa|Apakah|Mengapa|Siapa|Siapakah|Di\s*manakah|Di\s*mana|Ke\s*mana|Kapan|Kapankah|Berapa|Peran\s+apakah|Dalam)\b/i;
+
+/** Docx discourse question: Heading-styled, bold, `…?`, or `Question (refs)`. */
+function isDocxDiscourseQuestion(p: string): boolean {
+  const plain = stripMdEmphasis(p).trim();
+  if (/^#{4,6}\s+\S/.test(p)) {
+    // Heading5 on a declarative answer (story 8: "Yusuf adalah anak
+    // kesayangan Yakub. … (08-01, 08-02)") is Word noise: English has text.
+    return plain.includes("?") || INTERROGATIVE_START.test(plain);
+  }
+  const labelled = /^[^:?]{1,60}:\s/.test(plain);
+  if (/^\*\*[\s\S]+\*\*$/.test(p.trim()) && /\?|\)\s*$/.test(plain)) {
+    return !labelled;
+  }
+  if (labelled) return false;
+  if (new RegExp(String.raw`\?\s*(?:${DISCOURSE_REF})?\s*$`).test(plain)) {
+    return true;
+  }
+  // "Bagaimana murid-murid sejati berhubungan dengan Yesus (39-10)"
+  return (
+    INTERROGATIVE_START.test(plain) &&
+    new RegExp(String.raw`[^.\s]\s*${DISCOURSE_REF}\s*$`).test(plain)
+  );
+}
+
+/**
+ * Docx discourse (one source paragraph per line): intro, then `#####` per
+ * question and one paragraph per answer. Questions are recognised by their
+ * Word style (Heading5 → `####` in the plain text), bold, a `?`, or an
+ * interrogative line ending in frame refs; refs may use one-digit frames
+ * (`14-1`). A ref-only line is joined to its question (47); an answer glued
+ * after a ref (`(33-05)Buah:`) is split.
+ */
+function parseDiscourseDocx(
+  section: string,
+  heading: string,
+  language: string,
+): string {
+  const fallbackIntro = fallbacksFor(language).discourseIntro;
+  const fixed = section
+    .replace(/\r\n/g, "\n")
+    .replace(new RegExp(String.raw`(${DISCOURSE_REF})(?=\p{Lu})`, "gu"), "$1\n");
+  const raw = fixed
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const paragraphs: string[] = [];
+  for (const line of raw) {
+    if (
+      paragraphs.length &&
+      new RegExp(String.raw`^${DISCOURSE_REF}\.?$`).test(line)
+    ) {
+      paragraphs[paragraphs.length - 1] += ` ${line}`;
+    } else {
+      paragraphs.push(line);
+    }
+  }
+  const firstQ = paragraphs.findIndex(isDocxDiscourseQuestion);
+  const introParas = firstQ >= 0 ? paragraphs.slice(0, firstQ) : paragraphs.slice(0, 1);
+  let intro = introParas.join(" ").replace(/\s+/g, " ").trim() || fallbackIntro;
+  const parts: string[] = [heading, "", intro, ""];
+  const start = firstQ >= 0 ? firstQ : introParas.length;
+  for (let i = start; i < paragraphs.length; i++) {
+    const para = paragraphs[i]!;
+    if (isDocxDiscourseQuestion(para)) {
+      let q = stripMdEmphasis(para).replace(/\*\*/g, "").trim();
+      if (i === firstQ) {
+        const split = splitDiscourseIntroFromQuestion(q);
+        if (split.intro) {
+          intro = split.intro;
+          parts[2] = intro;
+          q = split.question;
+        }
+      }
+      parts.push(`##### ${q}`, "");
+    } else {
+      parts.push(para.replace(/^#{4,6}\s+/, ""), "");
+    }
+  }
+  return parts.join("\n");
+}
+
 /** Keep TX subheads, numbered lists, bold, and paragraph breaks (no reflow). */
 function formatTransclusionBody(body: string): string {
   return body
@@ -914,6 +1084,25 @@ function dcsFrameImageMap(dcsMd?: string): Map<string, string> {
   let m: RegExpExecArray | null;
   while ((m = re.exec(dcsMd))) {
     map.set(m[1]!, m[2]!);
+  }
+  return map;
+}
+
+/** Every image line inside each English frame, in order (21-13 has two). */
+function dcsFrameAllImages(dcsMd?: string): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  if (!dcsMd) return map;
+  const text = dcsMd.replace(/\r\n/g, "\n");
+  const heads = [...text.matchAll(/^#{6,9}\s+(\d{2}-\d{2})\s*$/gm)];
+  for (let i = 0; i < heads.length; i++) {
+    const start = heads[i]!.index! + heads[i]![0].length;
+    let end = i + 1 < heads.length ? heads[i + 1]!.index! : text.length;
+    const stop = text.slice(start, end).search(/^#{1,5}\s|^\*A Bible story/m);
+    if (stop >= 0) end = start + stop;
+    const imgs = [
+      ...text.slice(start, end).matchAll(/^!\[\[([^\]]+)\]\]\s*$/gm),
+    ].map((m) => m[1]!);
+    map.set(heads[i]![1]!, imgs);
   }
   return map;
 }
@@ -988,8 +1177,11 @@ export function convertPdfTextToObsTfMd(
   // Section ids → English slots; text after each id = Indonesian title
   const located = locateStructureSections(text, sections);
   const storyNum = options.storyNum;
-  const subtitle = extractSubtitle(text, cues, located);
+  const docx = options.sourceKind === "docx";
+  const subtitle =
+    options.forcedSubtitle?.trim() || extractSubtitle(text, cues, located);
   const images = dcsFrameImageMap(options.dcsReferenceMd);
+  const allImages = dcsFrameAllImages(options.dcsReferenceMd);
   const communityTitle = extractCommunityTitle(
     text,
     cues,
@@ -1003,8 +1195,9 @@ export function convertPdfTextToObsTfMd(
   const creedalVerse = reflow(body("creedalVerse", "metanarrative"));
   const metanarrative = reflow(body("metanarrative", "storyFrames"));
   const frameSection = body("storyFrames", "communityStudy");
-  const frames = parseFrameBlocks(frameSection, storyNum);
+  const frames = parseFrameBlocks(frameSection, storyNum, docx);
   const bibleSource = extractBibleSource(frameSection);
+  const docxBibleLine = docx ? extractDocxBibleLine(frameSection) : null;
 
   const communityBody = cleanCommunityBody(
     body("communityStudy", ["biblicalInterpretation", "observation"]),
@@ -1014,15 +1207,38 @@ export function convertPdfTextToObsTfMd(
   const translationBody = body("translation", "theologicalDialogue");
   const discourseBody = body("discourse", "theological");
   // Optional sections: always bound by the next present sibling too
+  // Each body ends at the next section that exists (old 0–6 templates such
+  // as story 33 lack drafting / personal reflection entirely).
   const theologicalBody = body("theological", [
     "drafting",
     "personalReflection",
+    "journal",
+    "checking",
+    "ministry",
+    "missional",
+    "conclusion",
   ]);
-  const draftingBody = body("drafting", "personalReflection");
-  const journalBody = body("journal", ["checking", "ministry"]);
-  const checkingBody = body("checking", "ministry");
-  const ministryBody = body("ministry", "missional");
+  const draftingBody = body("drafting", [
+    "personalReflection",
+    "journal",
+    "checking",
+    "ministry",
+    "missional",
+    "conclusion",
+  ]);
+  const journalBody = body("journal", [
+    "checking",
+    "ministry",
+    "missional",
+    "conclusion",
+  ]);
+  const checkingBody = body("checking", ["ministry", "missional", "conclusion"]);
+  const ministryBody = body("ministry", ["missional", "conclusion"]);
   const missionalBody = body("missional", "conclusion");
+  /** Docx: English shape omits Personal Reflection when the source has none. */
+  const hasPersonalReflection =
+    !docx ||
+    Boolean(located.get("personalReflection") || located.get("journal"));
   const conclusionBody = body("conclusion");
 
   // English level/position from map; title = Indonesian text after section id
@@ -1111,8 +1327,11 @@ export function convertPdfTextToObsTfMd(
     storyNum,
     hTranslation,
     language,
+    docx,
   );
-  const discourseMd = parseDiscourseMd(discourseBody, hDiscourse, language);
+  const discourseMd = docx
+    ? parseDiscourseDocx(discourseBody, hDiscourse, language)
+    : parseDiscourseMd(discourseBody, hDiscourse, language);
   const theologicalMd = parseNumberedQuestionsMd(theologicalBody, hTheological);
   const journalMd = parseNumberedQuestionsMd(journalBody, hJournal);
 
@@ -1185,6 +1404,20 @@ export function convertPdfTextToObsTfMd(
   const frameLines: string[] = [];
   for (const f of frames) {
     frameLines.push(`######### ${f.id}`);
+    const imgs = allImages.get(f.id) ?? [];
+    if (docx && imgs.length > 1 && f.paragraphs.length >= imgs.length) {
+      // English frame with several pictures (21-13): picture, paragraph, …
+      const per = imgs.map((img, i) =>
+        i < imgs.length - 1
+          ? [f.paragraphs[i]!]
+          : f.paragraphs.slice(imgs.length - 1),
+      );
+      imgs.forEach((img, i) => {
+        frameLines.push(`![[${img}]]`, "");
+        frameLines.push(reflow(per[i]!.join("\n")), "");
+      });
+      continue;
+    }
     const img = images.get(f.id);
     if (img) frameLines.push(`![[${img}]]`);
     frameLines.push("", f.text, "");
@@ -1195,8 +1428,8 @@ export function convertPdfTextToObsTfMd(
   const pb = options.pageBreaks === true;
   const lines: string[] = [
     "---",
-    `title: ${JSON.stringify(docTitle).slice(1, -1)}`,
-    `subtitle: ${JSON.stringify(subtitle).slice(1, -1)}`,
+    `title: ${yamlScalar(docTitle)}`,
+    `subtitle: ${yamlScalar(subtitle)}`,
     "layout: obs_story",
     `story_num: ${storyNum}`,
     "---",
@@ -1215,8 +1448,13 @@ export function convertPdfTextToObsTfMd(
   if (pb) lines.push(PAGE_BREAK, "");
   lines.push(hStory, "", ...frameLines);
 
-  if (bibleSource) {
-    lines.push(`*Sebuah Cerita Alkitab dari: ${bibleSource}*`, "");
+  if (docx ? docxBibleLine : bibleSource) {
+    lines.push(
+      docx
+        ? `*${docxBibleLine}*`
+        : `*Sebuah Cerita Alkitab dari: ${bibleSource}*`,
+      "",
+    );
   }
 
   if (packCommunityAsTx && communityTxLink) {
@@ -1252,12 +1490,14 @@ export function convertPdfTextToObsTfMd(
     lines.push(`![[${draftingFile}]]`, "");
   }
 
-  if (pb) lines.push(PAGE_BREAK, "");
-  lines.push(
-    hReflection,
-    personalReflectionIntro(text, located, language),
-    "",
-  );
+  if (hasPersonalReflection) {
+    if (pb) lines.push(PAGE_BREAK, "");
+    lines.push(
+      hReflection,
+      personalReflectionIntro(text, located, language),
+      "",
+    );
+  }
   // Do not invent an empty Refleksi Jurnal when the source lacks 4.1 (story 14)
   if (located.get("journal") || journalBody.trim()) {
     lines.push(journalMd.trim(), "");

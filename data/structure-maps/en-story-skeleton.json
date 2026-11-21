@@ -1,0 +1,1303 @@
+{
+  "note": "English skeleton per story, measured once from https://git.door43.org/unfoldingWord/en_obs-tf (master, 2026-11-20). Fixed reviewed data: the Indonesian format check compares against it; do not regenerate from Indonesian output.",
+  "stories": {
+    "1": {
+      "subtitle": "The Creation",
+      "theologicalCount": 3,
+      "journalCount": 5,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-3",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "2": {
+      "subtitle": "Sin Enters the World",
+      "theologicalCount": 3,
+      "journalCount": 3,
+      "discourseCount": 5,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-3",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "3": {
+      "subtitle": "The Flood",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 5,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-3",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "4": {
+      "subtitle": "God's Covenant with Abraham",
+      "theologicalCount": 3,
+      "journalCount": 3,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-4",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "5": {
+      "subtitle": "The Son of Promise",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-4",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "6": {
+      "subtitle": "God Provides for Isaac",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-4",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "7": {
+      "subtitle": "God Blesses Jacob",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-4",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "8": {
+      "subtitle": "God Saves Joseph and His Family",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-4",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "9": {
+      "subtitle": "God Calls Moses",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-5",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "10": {
+      "subtitle": "The Ten Plagues",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-5",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "11": {
+      "subtitle": "The Passover",
+      "theologicalCount": 3,
+      "journalCount": 3,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-5",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "12": {
+      "subtitle": "The Exodus",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-5",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "13": {
+      "subtitle": "God's Covenant with Israel",
+      "theologicalCount": 4,
+      "journalCount": 4,
+      "discourseCount": 5,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-5",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "14": {
+      "subtitle": "Wandering in the Wilderness",
+      "theologicalCount": 3,
+      "journalCount": 0,
+      "discourseCount": 5,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-5",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "15": {
+      "subtitle": "The Promised Land",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-6",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "16": {
+      "subtitle": "The Deliverers",
+      "theologicalCount": 4,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-6",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "17": {
+      "subtitle": "God's Covenant with David",
+      "theologicalCount": 4,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-6",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "18": {
+      "subtitle": "The Divided Kingdom",
+      "theologicalCount": 4,
+      "journalCount": 5,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-6",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "19": {
+      "subtitle": "The Prophets",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 5,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-7",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "20": {
+      "subtitle": "The Exile and Return",
+      "theologicalCount": 3,
+      "journalCount": 3,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-7",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "21": {
+      "subtitle": "God Promises the Messiah",
+      "theologicalCount": 4,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-7",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "22": {
+      "subtitle": "The Birth of John",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 2,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-8",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "23": {
+      "subtitle": "The Birth of Jesus",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-8",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "24": {
+      "subtitle": "John Baptizes Jesus",
+      "theologicalCount": 4,
+      "journalCount": 5,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-8",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "25": {
+      "subtitle": "Satan Tempts Jesus",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-8",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "26": {
+      "subtitle": "Jesus Starts His Ministry",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-8",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "27": {
+      "subtitle": "The Story of the Good Samaritan",
+      "theologicalCount": 4,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-9",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "28": {
+      "subtitle": "The Rich Young Ruler",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-9",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "29": {
+      "subtitle": "The Story of the Unmerciful Servant",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-9",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "30": {
+      "subtitle": "Jesus Feeds Thousands of People",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-9",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "31": {
+      "subtitle": "Jesus Walks on Water",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-9",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "32": {
+      "subtitle": "Jesus Heals a Demon-Possessed Man and a Sick Woman",
+      "theologicalCount": 4,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-9",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "33": {
+      "subtitle": "The Story of the Farmer",
+      "theologicalCount": 3,
+      "journalCount": 0,
+      "discourseCount": 5,
+      "hasPersonalReflection": false,
+      "markers": [
+        "obs-devotionals-unit-10",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "34": {
+      "subtitle": "Jesus Teaches Other Stories",
+      "theologicalCount": 3,
+      "journalCount": 5,
+      "discourseCount": 2,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-10",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "35": {
+      "subtitle": "The Story of the Compassionate Father",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-10",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "36": {
+      "subtitle": "The Transfiguration",
+      "theologicalCount": 2,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-10",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "37": {
+      "subtitle": "Jesus Raises Lazarus from the Dead",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-10",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "38": {
+      "subtitle": "Jesus Is Betrayed",
+      "theologicalCount": 3,
+      "journalCount": 5,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-11",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "39": {
+      "subtitle": "Jesus Is Put on Trial",
+      "theologicalCount": 3,
+      "journalCount": 5,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-11",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "40": {
+      "subtitle": "Jesus Is Crucified",
+      "theologicalCount": 3,
+      "journalCount": 5,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-11",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "41": {
+      "subtitle": "God Raises Jesus from the Dead",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-11",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "42": {
+      "subtitle": "Jesus Returns to Heaven",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-11",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "43": {
+      "subtitle": "The Church Begins",
+      "theologicalCount": 4,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-12",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "44": {
+      "subtitle": "Peter and John Heal a Beggar",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-12",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "45": {
+      "subtitle": "Stephen and Philip",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-12",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "46": {
+      "subtitle": "Saul Becomes a Follower of Jesus",
+      "theologicalCount": 2,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-12",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "47": {
+      "subtitle": "Paul and Silas in Philippi",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 4,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-12",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "48": {
+      "subtitle": "Jesus Is the Promised Messiah",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-13",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "49": {
+      "subtitle": "God's New Covenant",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-13",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    },
+    "50": {
+      "subtitle": "Jesus Returns",
+      "theologicalCount": 3,
+      "journalCount": 4,
+      "discourseCount": 3,
+      "hasPersonalReflection": true,
+      "markers": [
+        "obs-devotionals-unit-13",
+        "movement_2_drafting",
+        "movement_3_checking",
+        "movement_4",
+        "movement_5",
+        "conclusion"
+      ],
+      "pageBreakLandmarks": [
+        "storyFrames",
+        "devotionalTx",
+        "biblicalInterpretation",
+        "theologicalDialogue",
+        "theologicalQuestions",
+        "personalReflection",
+        "movement4",
+        "movement5",
+        "conclusion"
+      ]
+    }
+  }
+}

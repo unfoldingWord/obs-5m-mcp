@@ -44,7 +44,8 @@
     "tsx": "^4.20.3",
     "typescript": "^5.3.3",
     "vitest": "^3.0.0",
-    "wrangler": "^4.140.0"
+    "wrangler": "^4.140.0",
+    "yaml": "^2.6.1"
   },
   "engines": {
     "node": ">=20.0.0"

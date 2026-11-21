@@ -1456,6 +1456,6 @@ Jawablah pertanyaan-pertanyaan teologi berikut ini. ${AI_TRANSLATION_COMMENT}
           );
         }
       }
-    });
+    }, 30_000); // converts 16 real docx files; 5 s default is too tight under load
   });
 });
