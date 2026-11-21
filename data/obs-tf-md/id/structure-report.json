@@ -1,6 +1,6 @@
 {
   "language": "id",
-  "generatedAt": "2026-11-21T00:56:30.773Z",
+  "generatedAt": "2026-11-21T01:53:33.448Z",
   "source": "docx",
   "stories": [
     {
@@ -15,7 +15,7 @@
         "theologicalCount": 3,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 0,
+        "translationTermTotal": 29,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -42,11 +42,11 @@
         "frameCount": 12,
         "observationFrameCount": 12,
         "translationFrameCount": 12,
-        "discourseCount": 4,
+        "discourseCount": 5,
         "theologicalCount": 3,
         "journalCount": 3,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 7,
+        "translationTermTotal": 29,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -77,7 +77,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 8,
+        "translationTermTotal": 36,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -201,7 +201,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 0,
+        "translationTermTotal": 26,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -232,7 +232,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 27,
+        "translationTermTotal": 35,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -290,11 +290,11 @@
         "frameCount": 12,
         "observationFrameCount": 12,
         "translationFrameCount": 12,
-        "discourseCount": 2,
+        "discourseCount": 3,
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 28,
+        "translationTermTotal": 29,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -321,7 +321,7 @@
         "frameCount": 8,
         "observationFrameCount": 8,
         "translationFrameCount": 8,
-        "discourseCount": 0,
+        "discourseCount": 4,
         "theologicalCount": 3,
         "journalCount": 3,
         "hasInlineCommunityStudy": false,
@@ -356,7 +356,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 32,
+        "translationTermTotal": 26,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -387,7 +387,7 @@
         "theologicalCount": 4,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 52,
+        "translationTermTotal": 48,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -414,7 +414,7 @@
         "frameCount": 15,
         "observationFrameCount": 15,
         "translationFrameCount": 15,
-        "discourseCount": 3,
+        "discourseCount": 5,
         "theologicalCount": 3,
         "journalCount": 0,
         "hasInlineCommunityStudy": false,
@@ -434,7 +434,8 @@
         "storyNum": 14
       },
       "formatDeviations": [
-        "missingJournal"
+        "missingJournal",
+        "subtitleNotStoryTitle"
       ],
       "missingHeadings": [
         {
@@ -496,7 +497,7 @@
         "theologicalCount": 4,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 53,
+        "translationTermTotal": 52,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -558,7 +559,7 @@
         "theologicalCount": 4,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 21,
+        "translationTermTotal": 20,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -589,7 +590,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 58,
+        "translationTermTotal": 50,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -678,11 +679,11 @@
         "frameCount": 7,
         "observationFrameCount": 7,
         "translationFrameCount": 7,
-        "discourseCount": 1,
+        "discourseCount": 3,
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 5,
+        "translationTermTotal": 19,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -697,7 +698,9 @@
         },
         "storyNum": 22
       },
-      "formatDeviations": [],
+      "formatDeviations": [
+        "discourseCountMismatch"
+      ],
       "missingHeadings": [],
       "quality": {}
     },
@@ -713,7 +716,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 3,
+        "translationTermTotal": 28,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -744,7 +747,7 @@
         "theologicalCount": 4,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 6,
+        "translationTermTotal": 28,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -771,11 +774,11 @@
         "frameCount": 8,
         "observationFrameCount": 8,
         "translationFrameCount": 8,
-        "discourseCount": 2,
+        "discourseCount": 3,
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 1,
+        "translationTermTotal": 23,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -806,7 +809,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 1,
+        "translationTermTotal": 29,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -837,7 +840,7 @@
         "theologicalCount": 4,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 2,
+        "translationTermTotal": 28,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -868,7 +871,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 6,
+        "translationTermTotal": 24,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -899,7 +902,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 0,
+        "translationTermTotal": 25,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -930,7 +933,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 3,
+        "translationTermTotal": 17,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -961,7 +964,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 0,
+        "translationTermTotal": 18,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -992,7 +995,7 @@
         "theologicalCount": 4,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 2,
+        "translationTermTotal": 36,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1007,7 +1010,9 @@
         },
         "storyNum": 32
       },
-      "formatDeviations": [],
+      "formatDeviations": [
+        "subtitleNotStoryTitle"
+      ],
       "missingHeadings": [],
       "quality": {}
     },
@@ -1020,14 +1025,14 @@
         "observationFrameCount": 9,
         "translationFrameCount": 9,
         "discourseCount": 5,
-        "theologicalCount": 24,
+        "theologicalCount": 3,
         "journalCount": 0,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 4,
+        "translationTermTotal": 25,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
-          "hasPersonalReflection": true,
+          "hasPersonalReflection": false,
           "hasCommunityStudyInline": false,
           "hasCommunityStudyTx": true,
           "hasMovement2Tx": false,
@@ -1039,6 +1044,7 @@
         "storyNum": 33
       },
       "formatDeviations": [
+        "missingPersonalReflection",
         "missingDraftingMarker",
         "missingJournal"
       ],
@@ -1094,7 +1100,7 @@
         "theologicalCount": 3,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 24,
+        "translationTermTotal": 29,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1121,7 +1127,7 @@
         "frameCount": 13,
         "observationFrameCount": 13,
         "translationFrameCount": 13,
-        "discourseCount": 3,
+        "discourseCount": 4,
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
@@ -1171,7 +1177,9 @@
         },
         "storyNum": 36
       },
-      "formatDeviations": [],
+      "formatDeviations": [
+        "discourseCountMismatch"
+      ],
       "missingHeadings": [],
       "quality": {}
     },
@@ -1245,7 +1253,7 @@
         "frameCount": 12,
         "observationFrameCount": 12,
         "translationFrameCount": 12,
-        "discourseCount": 3,
+        "discourseCount": 4,
         "theologicalCount": 3,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
@@ -1342,7 +1350,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 22,
+        "translationTermTotal": 23,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1450,7 +1458,9 @@
         },
         "storyNum": 45
       },
-      "formatDeviations": [],
+      "formatDeviations": [
+        "subtitleNotStoryTitle"
+      ],
       "missingHeadings": [],
       "quality": {}
     },
@@ -1493,7 +1503,7 @@
         "frameCount": 14,
         "observationFrameCount": 14,
         "translationFrameCount": 14,
-        "discourseCount": 3,
+        "discourseCount": 4,
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
@@ -1543,7 +1553,9 @@
         },
         "storyNum": 48
       },
-      "formatDeviations": [],
+      "formatDeviations": [
+        "subtitleNotStoryTitle"
+      ],
       "missingHeadings": [],
       "quality": {}
     },
@@ -1605,7 +1617,9 @@
         },
         "storyNum": 50
       },
-      "formatDeviations": [],
+      "formatDeviations": [
+        "subtitleNotStoryTitle"
+      ],
       "missingHeadings": [],
       "quality": {}
     }
