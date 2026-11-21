@@ -18,7 +18,12 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
-import { convertDocxToObsTfMd } from "../src/content/docxToObsTfMd.js";
+import {
+  convertDocxToObsTfMd,
+  extractDocxParagraphTexts,
+  findUnplacedParagraphs,
+} from "../src/content/docxToObsTfMd.js";
+import { DOCX_INTENTIONAL_OMISSIONS } from "../src/content/docxIntentionalOmissions.js";
 import { countTranslationTerms } from "../src/content/pdfToObsTfMd.js";
 import {
   buildDcsStructureProfile,
@@ -364,6 +369,7 @@ async function main() {
     note: string;
     stories: Array<Record<string, unknown>>;
     qualityFlags?: Array<Record<string, unknown>>;
+    unplacedParagraphs?: Array<Record<string, unknown>>;
   } = {
     generatedAt: new Date().toISOString(),
     note: "Per-story heading diffs and frame counts: docx vs prior PDF-derived bundle (stories 1–16).",
@@ -427,10 +433,17 @@ async function main() {
 
   const sharedTxCandidates: Record<string, SharedTxCandidate[]> = {};
   const qualityFlags: Array<Record<string, unknown>> = [];
+  const unplacedByStory: Array<Record<string, unknown>> = [];
+  /** Per-story coverage inputs (paragraphs + this story's own MD/TX before share-pick). */
+  const coverageInputs = new Map<
+    number,
+    { paragraphs: string[]; outputBlob: string }
+  >();
 
   for (const storyNum of storyNums) {
     const docxPath = docxByNum.get(storyNum)!;
     const bytes = new Uint8Array(await readFile(docxPath));
+    const paragraphs = extractDocxParagraphTexts(bytes);
     const dcsMd = await fetchDcsStory(storyNum, offline);
     const converted = convertDocxToObsTfMd({
       language: LANG,
@@ -441,6 +454,10 @@ async function main() {
     });
     let storyMarkdown = converted.storyMarkdown;
     const transclusions = converted.transclusions;
+    coverageInputs.set(storyNum, {
+      paragraphs,
+      outputBlob: [storyMarkdown, ...Object.values(transclusions)].join("\n"),
+    });
 
     await writeFile(
       path.join(OUT_DIR, `obs_story_${storyNum}.md`),
@@ -650,6 +667,31 @@ async function main() {
     /* none */
   }
 
+  // Coverage: every non-empty docx paragraph must appear in this story's
+  // markdown or its own transclusions (before shared-TX majority pick),
+  // unless listed in the fixed intentional-omissions allowlist.
+  for (const storyNum of storyNums) {
+    const input = coverageInputs.get(storyNum);
+    if (!input) continue;
+    const unplaced = findUnplacedParagraphs(
+      input.paragraphs,
+      input.outputBlob,
+      DOCX_INTENTIONAL_OMISSIONS,
+    );
+    if (unplaced.length) {
+      unplacedByStory.push({ story: storyNum, paragraphs: unplaced });
+      console.error(
+        `Story ${storyNum}: ${unplaced.length} unplaced paragraph(s):`,
+      );
+      for (const p of unplaced.slice(0, 8)) {
+        console.error(`  - ${p.slice(0, 120)}${p.length > 120 ? "…" : ""}`);
+      }
+      if (unplaced.length > 8) {
+        console.error(`  … and ${unplaced.length - 8} more`);
+      }
+    }
+  }
+
   // Merge quality flags when converting a single story
   let mergedQualityFlags = qualityFlags;
   if (storyFilter && priorCompare?.qualityFlags?.length) {
@@ -662,14 +704,34 @@ async function main() {
     );
   }
 
+  let mergedUnplaced = unplacedByStory;
+  type PriorCompareFull = PriorCompare & {
+    unplacedParagraphs?: Array<Record<string, unknown>>;
+  };
+  const priorCompareFull = priorCompare as PriorCompareFull | null;
+  if (storyFilter && priorCompareFull?.unplacedParagraphs?.length) {
+    const n = Number.parseInt(storyFilter, 10);
+    mergedUnplaced = [
+      ...priorCompareFull.unplacedParagraphs.filter((f) => f.story !== n),
+      ...unplacedByStory,
+    ].sort((a, b) => Number(a.story ?? 0) - Number(b.story ?? 0));
+  }
+
   await writeFile(BUNDLE_PATH, JSON.stringify(bundle) + "\n", "utf8");
   console.log(`Wrote ${BUNDLE_PATH}`);
   await writeFile(REPORT_PATH, JSON.stringify(report, null, 2) + "\n", "utf8");
   console.log(`Wrote ${REPORT_PATH}`);
   await writeFile(
     COMPARE_PATH,
-    JSON.stringify({ ...compareReport, qualityFlags: mergedQualityFlags }, null, 2) +
-      "\n",
+    JSON.stringify(
+      {
+        ...compareReport,
+        qualityFlags: mergedQualityFlags,
+        unplacedParagraphs: mergedUnplaced,
+      },
+      null,
+      2,
+    ) + "\n",
     "utf8",
   );
   console.log(`Wrote ${COMPARE_PATH}`);
@@ -678,6 +740,12 @@ async function main() {
     console.warn(
       `${mergedQualityFlags.length} story(ies) with quality flags (see compare/structure report)`,
     );
+  }
+  if (mergedUnplaced.length) {
+    console.error(
+      `${mergedUnplaced.length} story(ies) with unplaced paragraphs outside the intentional-omissions list`,
+    );
+    process.exitCode = 1;
   }
 }
 

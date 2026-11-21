@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-20T20:10:03.846Z",
+  "generatedAt": "2026-11-21T00:09:06.900Z",
   "note": "Per-story heading diffs and frame counts: docx vs prior PDF-derived bundle (stories 1–16).",
   "stories": [
     {
@@ -1162,9 +1162,9 @@
         "######### 07-09",
         "######### 07-10",
         "# Studi Komunitas: Tidak Ada Perpecahan di Antara Anda—Menjaga Komunitas dari Perpecahan",
-        "### Menyanyikan Firman Allah (5 menit) (opsional)",
-        "### Berdoa kepada Allah (5 menit)",
-        "### Bernyanyi untuk Allah (3-5 menit)",
+        "## Menyanyikan Firman Allah (5 menit) (opsional)",
+        "## Berdoa kepada Allah (5 menit)",
+        "## Bernyanyi untuk Allah (3-5 menit)",
         "## Interpretasi Alkitab: Mengamati Detail Cerita",
         "### Pertanyaan-pertanyaan Observasi",
         "#### 07-01",
@@ -1199,9 +1199,9 @@
         "### Refleksi Jurnal"
       ],
       "headingDiffs": [
-        "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)↔### Menyanyikan Firman Allah (5 menit) (opsional)",
-        "### Baca Bagian Tersebut (5 menit)↔### Berdoa kepada Allah (5 menit)",
-        "### 10 Tetapi aku menasihatkan kamu, saudara-saudara, demi nama Tuhan kita↔### Bernyanyi untuk Allah (3-5 menit)",
+        "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)↔## Menyanyikan Firman Allah (5 menit) (opsional)",
+        "### Baca Bagian Tersebut (5 menit)↔## Berdoa kepada Allah (5 menit)",
+        "### 10 Tetapi aku menasihatkan kamu, saudara-saudara, demi nama Tuhan kita↔## Bernyanyi untuk Allah (3-5 menit)",
         "### Diskusikan Gagasan tersebut (10-15 menit)↔## Interpretasi Alkitab: Mengamati Detail Cerita",
         "### Menyanyikan Firman Allah (5 menit) (opsional)↔### Pertanyaan-pertanyaan Observasi",
         "### Berdoa kepada Allah (5 menit)↔#### 07-01",
@@ -1249,9 +1249,9 @@
         "# Kesimpulan↔(missing)"
       ],
       "allowedHeadingDiffs": [
-        "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)↔### Menyanyikan Firman Allah (5 menit) (opsional)",
-        "### Baca Bagian Tersebut (5 menit)↔### Berdoa kepada Allah (5 menit)",
-        "### 10 Tetapi aku menasihatkan kamu, saudara-saudara, demi nama Tuhan kita↔### Bernyanyi untuk Allah (3-5 menit)",
+        "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)↔## Menyanyikan Firman Allah (5 menit) (opsional)",
+        "### Baca Bagian Tersebut (5 menit)↔## Berdoa kepada Allah (5 menit)",
+        "### 10 Tetapi aku menasihatkan kamu, saudara-saudara, demi nama Tuhan kita↔## Bernyanyi untuk Allah (3-5 menit)",
         "### Diskusikan Gagasan tersebut (10-15 menit)↔## Interpretasi Alkitab: Mengamati Detail Cerita",
         "### Menyanyikan Firman Allah (5 menit) (opsional)↔### Pertanyaan-pertanyaan Observasi",
         "### Berdoa kepada Allah (5 menit)↔#### 07-01",
@@ -2724,7 +2724,7 @@
         "##### . Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)",
         "### Pertanyaan-pertanyaan Teologis",
         "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut",
-        "### Pemeriksaan Tim"
+        "## Refleksi Jurnal"
       ],
       "headingDiffs": [
         "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)↔### Mengucapkan Ayat Pengakuan Iman (3-5  menit)",
@@ -2770,7 +2770,7 @@
         "##### Bagaimana Allah menyediakan makanan bagi orang Israel di padang gurun? (14-11, 14-12)↔##### . Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)",
         "##### . Bagaimana Allah menyediakan para pemimpin bagi bangsa Israel? (14-13, 14-14, 14-15)↔### Pertanyaan-pertanyaan Teologis",
         "### Pertanyaan-pertanyaan Teologis↔## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut",
-        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut↔### Pemeriksaan Tim",
+        "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut↔## Refleksi Jurnal",
         "### Pemeriksaan Tim↔(missing)"
       ],
       "allowedHeadingDiffs": [
@@ -3351,35 +3351,27 @@
       "story": 14,
       "missingHeadings": [
         {
-          "key": "checking",
-          "id": "4.2",
-          "enTitle": "Movement 3 Checking"
+          "key": "journal",
+          "id": "4.1",
+          "enTitle": "Journal Reflection"
         }
       ]
     },
     {
       "story": 33,
       "missingMajorSections": [
-        "7"
+        "4"
       ],
       "missingHeadings": [
         {
-          "key": "conclusion",
-          "id": "7",
-          "enTitle": "Conclusion"
-        }
-      ]
-    },
-    {
-      "story": 46,
-      "missingMajorSections": [
-        "0"
-      ],
-      "missingHeadings": [
+          "key": "drafting",
+          "id": "3.3",
+          "enTitle": "Movement 2 Drafting"
+        },
         {
-          "key": "intro",
-          "id": "0",
-          "enTitle": "Introduction"
+          "key": "personalReflection",
+          "id": "4",
+          "enTitle": "Personal Reflection: Following the Teaching of the Story"
         },
         {
           "key": "journal",
@@ -3389,16 +3381,18 @@
       ]
     },
     {
-      "story": 47,
-      "missingMajorSections": [
-        "0"
-      ],
+      "story": 40,
       "missingHeadings": [
         {
-          "key": "intro",
-          "id": "0",
-          "enTitle": "Introduction"
-        },
+          "key": "drafting",
+          "id": "3.3",
+          "enTitle": "Movement 2 Drafting"
+        }
+      ]
+    },
+    {
+      "story": 47,
+      "missingHeadings": [
         {
           "key": "drafting",
           "id": "3.3",
@@ -3406,5 +3400,6 @@
         }
       ]
     }
-  ]
+  ],
+  "unplacedParagraphs": []
 }

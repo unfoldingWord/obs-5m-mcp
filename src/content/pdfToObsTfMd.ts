@@ -442,7 +442,9 @@ function pairQuestionsAnswers(
   let answerParts: string[] = [];
 
   const flush = () => {
-    if (question && answerParts.length) {
+    // Keep questions even without an answer — a following "?" line (glued
+    // Q+A in Word) used to drop the previous question entirely.
+    if (question) {
       items.push({
         question,
         answer: answerParts.join(" ").replace(/\s+/g, " ").trim(),
@@ -458,6 +460,16 @@ function pairQuestionsAnswers(
       question = p;
     } else if (question) {
       answerParts.push(p);
+    } else {
+      // Word often glues "Question? Answer." onto one line ending in "."
+      const glued = /^(.+\?)\s+(.+)$/u.exec(p);
+      if (glued) {
+        flush();
+        items.push({
+          question: glued[1]!.trim(),
+          answer: glued[2]!.trim(),
+        });
+      }
     }
   }
   flush();
@@ -525,7 +537,11 @@ function parseTranslationMd(
       parts.push(reflow(body), "");
     } else {
       for (const t of terms) {
-        parts.push(`**${t.term}** ${t.guidance}`, "");
+        if (t.guidance) {
+          parts.push(`**${t.term}** ${t.guidance}`, "");
+        } else {
+          parts.push(t.term, "");
+        }
       }
     }
   }
@@ -571,6 +587,9 @@ export function splitTranslationTerms(
       periodless[1]!.trim().split(/\s+/).length <= 12 &&
       GUIDANCE_START.test(periodless[2]!);
     if (line.endsWith("?") && !periodlessOk && !inline) {
+      // Word often glues term+guidance into one "?" line that is not a
+      // clean Term. guidance split — keep the text instead of dropping it.
+      items.push({ term: line, guidance: "" });
       i += 1;
       continue;
     }
@@ -590,9 +609,9 @@ export function splitTranslationTerms(
       i += 1;
     }
     if (!term || term.split(/\s+/).length > 18 || term.length > 140) {
-      // Not a term — skip until next "?" so we resync
-      while (i < lines.length && !lines[i]!.endsWith("?")) i += 1;
-      if (i < lines.length) i += 1;
+      // Not a clean term — preserve the source line (docx duplicates / long
+      // phrases). Do not skip ahead to the next "?" (that ate real content).
+      items.push({ term: line, guidance: "" });
       continue;
     }
 
@@ -605,7 +624,7 @@ export function splitTranslationTerms(
       if (g.endsWith("?")) break;
     }
     const guidance = guidanceParts.join(" ").replace(/\s+/g, " ").trim();
-    if (guidance) items.push({ term, guidance });
+    items.push({ term, guidance });
   }
   return items;
 }
@@ -803,11 +822,12 @@ function personalReflectionIntro(
   located: Map<string, LocatedSection>,
   language = "en",
 ): string {
+  // Also bound by checking/ministry so missing 4.1 does not swallow the rest.
   const blurb = bodyBetweenLocated(
     text,
     located,
     "personalReflection",
-    "journal",
+    ["journal", "checking", "ministry"],
   );
   const cleaned = reflow(blurb);
   if (cleaned && cleaned.length < 500) return cleaned;

@@ -5,10 +5,13 @@ import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
   convertDocxToObsTfMd,
+  extractDocxParagraphTexts,
   extractDocxPlainText,
+  findUnplacedParagraphs,
   unescapeDocxText,
 } from "../../src/content/docxToObsTfMd.js";
 import { parseObsTfStoryMarkdown } from "../../src/content/obsTfParser.js";
+import { DOCX_INTENTIONAL_OMISSIONS } from "../../src/content/docxIntentionalOmissions.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const incomingDir = path.join(root, "data/incoming-docx");
@@ -436,6 +439,387 @@ describe("docxToObsTfMd", () => {
     expect(storyMarkdown).toMatch(/######### 02-01/);
     expect(storyMarkdown).toMatch(/^### Pokok Pikiran Utama/m);
     expect(parseObsTfStoryMarkdown(storyMarkdown).frames.length).toBe(1);
+  });
+
+  it("matches late sections by title when Word uses old 0–6 numbering (story 33)", () => {
+    // Finding C2.1: 3.3 Pemeriksaan Tim / 4 Praktik / 5 Penjangkauan / 6 Kesimpulan
+    const docx = buildTestDocx([
+      { text: "Cerita Alkitab Terbuka", style: "Title" },
+      { text: "Judul Uji", style: "Subtitle" },
+      { text: "0 Pengantar", style: "Heading2" },
+      { text: "0.1 Pokok Pikiran Utama", style: "Heading3" },
+      { text: "Ide." },
+      { text: "0.2 Ayat Pengakuan Iman", style: "Heading3" },
+      { text: "Ayat." },
+      { text: "0.3 Rangkuman Metanarasi", style: "Heading3" },
+      { text: "Meta." },
+      { text: "0.4 Cerita Alkitab Terbuka: Judul Uji", style: "Heading3" },
+      { text: "33-01" },
+      { text: "Bingkai." },
+      { text: "1 Studi Komunitas: Kegiatan", style: "Heading2" },
+      { text: "1.1 Aktivitas", style: "Heading3" },
+      { text: "Isi." },
+      { text: "2 Penafsiran Alkitab: Mengamati Detail Cerita", style: "Heading2" },
+      { text: "2.1 Pertanyaan-Pertanyaan Observasi", style: "Heading3" },
+      { text: "33-01", style: "Heading4" },
+      { text: "Apa?" },
+      { text: "Itu." },
+      { text: "2.2 Pertanyaan-Pertanyaan Penerjemahan", style: "Heading3" },
+      { text: "33-01", style: "Heading4" },
+      { text: "Allah. Istilah Allah. Bagaimana Anda mengartikan Allah?" },
+      { text: "3 Dialog Teologis: Membahas Makna", style: "Heading2" },
+      { text: "3.1 Pertanyaan-pertanyaan Diskursus", style: "Heading3" },
+      { text: "Bagaimana? (33-01)" },
+      { text: "Jawaban. (33-01)" },
+      { text: "3.2 Pertanyaan-pertanyaan Teologis", style: "Heading3" },
+      { text: "1. Apa?" },
+      // Old template: checking / ministry / missional / conclusion under 3.3–6
+      { text: "3.3 Pemeriksaan Tim", style: "Heading3" },
+      { text: "Isi pemeriksaan tim unik story33." },
+      { text: "4 Praktik Pelayanan: Melayani Gereja dengan Cerita", style: "Heading2" },
+      { text: "4.1 Pelayanan Gereja", style: "Heading3" },
+      { text: "Isi pelayanan gereja unik story33." },
+      { text: "4.2 Pemeriksaan Komunitas Gereja", style: "Heading3" },
+      { text: "Isi pemeriksaan komunitas unik story33." },
+      { text: "5 Penjangkauan Misi: Membagikan Kebenaran Cerita", style: "Heading2" },
+      { text: "Isi penjangkauan misi unik story33." },
+      { text: "6 Kesimpulan", style: "Heading2" },
+      { text: "Isi kesimpulan unik story33." },
+    ]);
+    const { storyMarkdown, transclusions } = convertDocxToObsTfMd({
+      language: "id",
+      storyNum: 33,
+      docxBytes: docx,
+    });
+    expect(storyMarkdown).toContain("![[movement_3_checking]]");
+    expect(storyMarkdown).toContain("![[movement_4]]");
+    expect(storyMarkdown).toContain("![[movement_5]]");
+    expect(storyMarkdown).toContain("![[conclusion]]");
+    expect(storyMarkdown).not.toContain("![[movement_2_drafting]]");
+    expect(storyMarkdown).not.toMatch(/^# Pemeriksaan Tim/m);
+    expect(storyMarkdown).not.toMatch(/^# Penjangkauan Misi/m);
+    expect(transclusions["movement_3_checking.md"]).toContain(
+      "Isi pemeriksaan tim unik story33.",
+    );
+    expect(transclusions["movement_4.md"]).toContain(
+      "Isi pelayanan gereja unik story33.",
+    );
+    expect(transclusions["movement_5.md"]).toContain(
+      "Isi penjangkauan misi unik story33.",
+    );
+    expect(transclusions["conclusion.md"]).toContain(
+      "Isi kesimpulan unik story33.",
+    );
+  });
+
+  it("does not promote a plain verse paragraph that starts with a verse number (story 47)", () => {
+    // Finding C2.3: "2 Bertekunlah… 3 Berdoa…" must stay plain even without Heading styles.
+    const docx = buildTestDocx([
+      { text: "Cerita Alkitab Terbuka", style: "Title" },
+      { text: "Judul Uji", style: "Subtitle" },
+      { text: "0 Pengantar", style: "Heading2" },
+      { text: "0.1 Pokok Pikiran Utama", style: "Heading3" },
+      { text: "Ide." },
+      { text: "0.2 Ayat Pengakuan Iman", style: "Heading3" },
+      { text: "Ayat." },
+      { text: "0.3 Rangkuman Metanarasi", style: "Heading3" },
+      { text: "Meta." },
+      { text: "0.4 Cerita Alkitab Terbuka: Judul Uji", style: "Heading3" },
+      { text: "47-01" },
+      { text: "Bingkai." },
+      { text: "1 Studi Komunitas: Kegiatan", style: "Heading2" },
+      { text: "1.3 Membaca Bagian Alkitab (3-5 menit)", style: "Heading3" },
+      {
+        text: "2 Bertekunlah dalam doa dan dalam pada itu berjaga-jagalah sambil mengucap syukur. 3 Berdoa jugalah untuk kami, supaya Allah membuka pintu. Kolose 4 :2-6",
+      },
+      { text: "1.4 Mendiskusikan Bagian Alkitab (10-15 menit)", style: "Heading3" },
+      { text: "Isi." },
+      { text: "2 Penafsiran Alkitab: Mengamati Detail Cerita", style: "Heading2" },
+      { text: "2.1 Pertanyaan-Pertanyaan Observasi", style: "Heading3" },
+      { text: "47-01", style: "Heading4" },
+      { text: "Apa?" },
+      { text: "Itu." },
+      { text: "2.2 Pertanyaan-Pertanyaan Penerjemahan", style: "Heading3" },
+      { text: "47-01", style: "Heading4" },
+      { text: "Allah. Istilah Allah. Bagaimana Anda mengartikan Allah?" },
+      { text: "3 Dialog Teologis: Membahas Makna", style: "Heading2" },
+      { text: "3.1 Pertanyaan-pertanyaan Diskursus", style: "Heading3" },
+      { text: "Bagaimana? (47-01)" },
+      { text: "Jawaban. (47-01)" },
+      { text: "3.2 Pertanyaan-pertanyaan Teologis", style: "Heading3" },
+      { text: "1. Apa?" },
+      { text: "3.3 Naskah Awal Terjemahan", style: "Heading3" },
+      { text: "Draft." },
+      { text: "4 Refleksi Pribadi: Mengikuti", style: "Heading2" },
+      { text: "4.1 Refleksi Jurnal", style: "Heading3" },
+      { text: "1. Bagaimana?" },
+      { text: "4.2 Pemeriksaan Tim", style: "Heading3" },
+      { text: "Check." },
+      { text: "5 Praktik Pelayanan: Melayani", style: "Heading2" },
+      { text: "Ministry." },
+      { text: "6 Penjangkauan Misi: Berbagi", style: "Heading2" },
+      { text: "Mission." },
+      { text: "7 Kesimpulan", style: "Heading2" },
+      { text: "Done." },
+    ]);
+    const plain = extractDocxPlainText(docx);
+    expect(plain).toMatch(
+      /^2 Bertekunlah dalam doa dan dalam pada itu berjaga-jagalah/m,
+    );
+    expect(plain).not.toMatch(/^#+\s*2 Bertekunlah/m);
+    const { storyMarkdown } = convertDocxToObsTfMd({
+      language: "id",
+      storyNum: 47,
+      docxBytes: docx,
+    });
+    expect(storyMarkdown).toContain("2 Bertekunlah dalam doa");
+    expect(storyMarkdown).not.toMatch(/^##\s*2 Bertekunlah/m);
+    expect(storyMarkdown).not.toMatch(/^##\s*Bertekunlah/m);
+  });
+
+  it("keeps Refleksi Jurnal questions when the Word file omits the 4.1 heading (story 46)", () => {
+    // Finding C2.2: questions sit under section 4 with no "Refleksi Jurnal" heading.
+    const docx = buildTestDocx([
+      { text: "Cerita Alkitab Terbuka", style: "Title" },
+      { text: "Judul Uji", style: "Subtitle" },
+      { text: "Pengantar" }, // unnumbered, no Heading style
+      { text: "0.1 Pokok Pikiran Utama", style: "Heading3" },
+      { text: "Ide." },
+      { text: "0.2 Ayat Pengakuan Iman", style: "Heading3" },
+      { text: "Ayat." },
+      { text: "0.3 Rangkuman Metanarasi", style: "Heading3" },
+      { text: "Meta." },
+      { text: "0.4 Cerita Alkitab Terbuka: Judul Uji", style: "Heading3" },
+      { text: "46-01" },
+      { text: "Bingkai." },
+      { text: "1 Studi Komunitas: Kegiatan", style: "Heading2" },
+      { text: "1.1 Aktivitas", style: "Heading3" },
+      { text: "Isi." },
+      { text: "2 Penafsiran Alkitabiah: Mengamati Detail Cerita", style: "Heading2" },
+      { text: "2.1 Pertanyaan-Pertanyaan Observasi", style: "Heading3" },
+      { text: "46-01", style: "Heading4" },
+      { text: "Apa?" },
+      { text: "Itu." },
+      { text: "2.2 Pertanyaan-Pertanyaan Penerjemahan", style: "Heading3" },
+      { text: "46-01", style: "Heading4" },
+      { text: "Allah. Istilah Allah. Bagaimana Anda mengartikan Allah?" },
+      { text: "3 Dialog Teologis: Membahas Makna", style: "Heading2" },
+      { text: "3.1 Pertanyaan-pertanyaan Diskursus", style: "Heading3" },
+      { text: "Bagaimana? (46-01)" },
+      { text: "Jawaban. (46-01)" },
+      { text: "3.2 Pertanyaan-pertanyaan Teologis", style: "Heading3" },
+      { text: "1. Apa?" },
+      { text: "3.3 Naskah Awal Terjemahan", style: "Heading3" },
+      { text: "Draft." },
+      { text: "4 Refleksi Pribadi: Mengikuti Pengajaran dari Cerita", style: "Heading2" },
+      {
+        text: "Ambil waktu sejenak untuk membiarkan cerita ini mengevaluasi kehidupan Anda sendiri.",
+      },
+      {
+        text: "Perubahan/transformasi seperti apa yang telah Allah lakukan dalam hidup Anda sebagai hasil dari menjadi seorang Kristen?",
+      },
+      {
+        text: "Dengan cara apa Allah terus mengubah Anda saat Anda mengikut Yesus?",
+      },
+      { text: "4.2 Pemeriksaan Tim", style: "Heading3" },
+      { text: "Check." },
+      { text: "5 Praktik Pelayanan: Melayani", style: "Heading2" },
+      { text: "Ministry." },
+      { text: "6 Penjangkauan Misi: Berbagi", style: "Heading2" },
+      { text: "Mission." },
+      { text: "7 Kesimpulan", style: "Heading2" },
+      { text: "Done." },
+    ]);
+    const { storyMarkdown } = convertDocxToObsTfMd({
+      language: "id",
+      storyNum: 46,
+      docxBytes: docx,
+    });
+    expect(storyMarkdown).toMatch(/^#{2,3}\s*Refleksi Jurnal/m);
+    const afterJournal =
+      storyMarkdown.split(/^#{2,3}\s*Refleksi Jurnal\s*$/m)[1] ?? "";
+    expect(afterJournal).toContain(
+      "Perubahan/transformasi seperti apa yang telah Allah lakukan",
+    );
+    expect(afterJournal).toContain(
+      "Dengan cara apa Allah terus mengubah Anda saat Anda mengikut Yesus?",
+    );
+    // Must not only be mashed into the personal-reflection intro above Jurnal.
+    const beforeJournal =
+      storyMarkdown.split(/^#{2,3}\s*Refleksi Jurnal\s*$/m)[0] ?? "";
+    expect(beforeJournal).not.toContain(
+      "Perubahan/transformasi seperti apa yang telah Allah lakukan",
+    );
+  });
+
+  it("reports unplaced paragraphs that never appear in story or transclusions", () => {
+    // Finding C2.3 coverage: a unique body line must surface or be flagged.
+    const docx = buildTestDocx([
+      { text: "Cerita Alkitab Terbuka", style: "Title" },
+      { text: "Judul Uji", style: "Subtitle" },
+      { text: "0 Pengantar", style: "Heading2" },
+      { text: "0.1 Pokok Pikiran Utama", style: "Heading3" },
+      { text: "Ide unik coverage AAA111." },
+      { text: "0.2 Ayat Pengakuan Iman", style: "Heading3" },
+      { text: "Ayat." },
+      { text: "0.3 Rangkuman Metanarasi", style: "Heading3" },
+      { text: "Meta." },
+      { text: "0.4 Cerita Alkitab Terbuka: Judul Uji", style: "Heading3" },
+      { text: "02-01" },
+      { text: "Bingkai." },
+      { text: "1 Studi Komunitas: Kegiatan", style: "Heading2" },
+      { text: "1.1 Aktivitas", style: "Heading3" },
+      { text: "Isi." },
+      { text: "2 Penafsiran Alkitabiah: Mengamati Detail Cerita", style: "Heading2" },
+      { text: "2.1 Pertanyaan-Pertanyaan Observasi", style: "Heading3" },
+      { text: "02-01", style: "Heading4" },
+      { text: "Apa?" },
+      { text: "Itu." },
+      { text: "2.2 Pertanyaan-Pertanyaan Penerjemahan", style: "Heading3" },
+      { text: "02-01", style: "Heading4" },
+      { text: "Allah. Istilah Allah. Bagaimana Anda mengartikan Allah?" },
+      { text: "3 Dialog Teologis: Membahas Makna", style: "Heading2" },
+      { text: "3.1 Pertanyaan-pertanyaan Diskursus", style: "Heading3" },
+      { text: "Bagaimana? (02-01)" },
+      { text: "Jawaban. (02-01)" },
+      { text: "3.2 Pertanyaan-pertanyaan Teologis", style: "Heading3" },
+      { text: "1. Apa?" },
+      { text: "3.3 Naskah Awal Terjemahan", style: "Heading3" },
+      { text: "Draft." },
+      { text: "4 Refleksi Pribadi: Mengikuti", style: "Heading2" },
+      { text: "4.1 Refleksi Jurnal", style: "Heading3" },
+      { text: "1. Bagaimana?" },
+      { text: "4.2 Pemeriksaan Tim", style: "Heading3" },
+      { text: "Check." },
+      { text: "5 Praktik Pelayanan: Melayani", style: "Heading2" },
+      { text: "Ministry." },
+      { text: "6 Penjangkauan Misi: Berbagi", style: "Heading2" },
+      { text: "Mission." },
+      { text: "7 Kesimpulan", style: "Heading2" },
+      { text: "Done." },
+      // Simulates content the converter would drop — used only via findUnplacedParagraphs
+      { text: "PARRAFO HUERFANO UNIQUE_XYZ_SHOULD_FLAG" },
+    ]);
+    const paragraphs = extractDocxParagraphTexts(docx);
+    expect(paragraphs).toContain("PARRAFO HUERFANO UNIQUE_XYZ_SHOULD_FLAG");
+    // Output without that orphan → must be reported
+    const placedOnly = convertDocxToObsTfMd({
+      language: "id",
+      storyNum: 2,
+      docxBytes: buildTestDocx([
+        { text: "Cerita Alkitab Terbuka", style: "Title" },
+        { text: "Judul Uji", style: "Subtitle" },
+        { text: "0 Pengantar", style: "Heading2" },
+        { text: "0.1 Pokok Pikiran Utama", style: "Heading3" },
+        { text: "Ide unik coverage AAA111." },
+        { text: "0.2 Ayat Pengakuan Iman", style: "Heading3" },
+        { text: "Ayat." },
+        { text: "0.3 Rangkuman Metanarasi", style: "Heading3" },
+        { text: "Meta." },
+        { text: "0.4 Cerita Alkitab Terbuka: Judul Uji", style: "Heading3" },
+        { text: "02-01" },
+        { text: "Bingkai." },
+        { text: "1 Studi Komunitas: Kegiatan", style: "Heading2" },
+        { text: "1.1 Aktivitas", style: "Heading3" },
+        { text: "Isi." },
+        { text: "2 Penafsiran Alkitabiah: Mengamati Detail Cerita", style: "Heading2" },
+        { text: "2.1 Pertanyaan-Pertanyaan Observasi", style: "Heading3" },
+        { text: "02-01", style: "Heading4" },
+        { text: "Apa?" },
+        { text: "Itu." },
+        { text: "2.2 Pertanyaan-Pertanyaan Penerjemahan", style: "Heading3" },
+        { text: "02-01", style: "Heading4" },
+        { text: "Allah. Istilah Allah. Bagaimana Anda mengartikan Allah?" },
+        { text: "3 Dialog Teologis: Membahas Makna", style: "Heading2" },
+        { text: "3.1 Pertanyaan-pertanyaan Diskursus", style: "Heading3" },
+        { text: "Bagaimana? (02-01)" },
+        { text: "Jawaban. (02-01)" },
+        { text: "3.2 Pertanyaan-pertanyaan Teologis", style: "Heading3" },
+        { text: "1. Apa?" },
+        { text: "3.3 Naskah Awal Terjemahan", style: "Heading3" },
+        { text: "Draft." },
+        { text: "4 Refleksi Pribadi: Mengikuti", style: "Heading2" },
+        { text: "4.1 Refleksi Jurnal", style: "Heading3" },
+        { text: "1. Bagaimana?" },
+        { text: "4.2 Pemeriksaan Tim", style: "Heading3" },
+        { text: "Check." },
+        { text: "5 Praktik Pelayanan: Melayani", style: "Heading2" },
+        { text: "Ministry." },
+        { text: "6 Penjangkauan Misi: Berbagi", style: "Heading2" },
+        { text: "Mission." },
+        { text: "7 Kesimpulan", style: "Heading2" },
+        { text: "Done." },
+      ]),
+    });
+    const outputBlob = [
+      placedOnly.storyMarkdown,
+      ...Object.values(placedOnly.transclusions),
+    ].join("\n");
+    const unplaced = findUnplacedParagraphs(
+      paragraphs,
+      outputBlob,
+      DOCX_INTENTIONAL_OMISSIONS,
+    );
+    expect(unplaced.some((p) => p.includes("UNIQUE_XYZ_SHOULD_FLAG"))).toBe(
+      true,
+    );
+    // Same paragraphs against their own conversion must be clean (orphan still in input list
+    // would flag — so check the placed-only conversion's own paragraphs).
+    const placedParas = extractDocxParagraphTexts(
+      buildTestDocx([
+        { text: "Cerita Alkitab Terbuka", style: "Title" },
+        { text: "Judul Uji", style: "Subtitle" },
+        { text: "0 Pengantar", style: "Heading2" },
+        { text: "0.1 Pokok Pikiran Utama", style: "Heading3" },
+        { text: "Ide unik coverage AAA111." },
+        { text: "0.2 Ayat Pengakuan Iman", style: "Heading3" },
+        { text: "Ayat." },
+        { text: "0.3 Rangkuman Metanarasi", style: "Heading3" },
+        { text: "Meta." },
+        { text: "0.4 Cerita Alkitab Terbuka: Judul Uji", style: "Heading3" },
+        { text: "02-01" },
+        { text: "Bingkai." },
+        { text: "1 Studi Komunitas: Kegiatan", style: "Heading2" },
+        { text: "1.1 Aktivitas", style: "Heading3" },
+        { text: "Isi." },
+        { text: "2 Penafsiran Alkitabiah: Mengamati Detail Cerita", style: "Heading2" },
+        { text: "2.1 Pertanyaan-Pertanyaan Observasi", style: "Heading3" },
+        { text: "02-01", style: "Heading4" },
+        { text: "Apa?" },
+        { text: "Itu." },
+        { text: "2.2 Pertanyaan-Pertanyaan Penerjemahan", style: "Heading3" },
+        { text: "02-01", style: "Heading4" },
+        { text: "Allah. Istilah Allah. Bagaimana Anda mengartikan Allah?" },
+        { text: "3 Dialog Teologis: Membahas Makna", style: "Heading2" },
+        { text: "3.1 Pertanyaan-pertanyaan Diskursus", style: "Heading3" },
+        { text: "Bagaimana? (02-01)" },
+        { text: "Jawaban. (02-01)" },
+        { text: "3.2 Pertanyaan-pertanyaan Teologis", style: "Heading3" },
+        { text: "1. Apa?" },
+        { text: "3.3 Naskah Awal Terjemahan", style: "Heading3" },
+        { text: "Draft." },
+        { text: "4 Refleksi Pribadi: Mengikuti", style: "Heading2" },
+        { text: "4.1 Refleksi Jurnal", style: "Heading3" },
+        { text: "1. Bagaimana?" },
+        { text: "4.2 Pemeriksaan Tim", style: "Heading3" },
+        { text: "Check." },
+        { text: "5 Praktik Pelayanan: Melayani", style: "Heading2" },
+        { text: "Ministry." },
+        { text: "6 Penjangkauan Misi: Berbagi", style: "Heading2" },
+        { text: "Mission." },
+        { text: "7 Kesimpulan", style: "Heading2" },
+        { text: "Done." },
+      ]),
+    );
+    const clean = findUnplacedParagraphs(
+      placedParas,
+      [
+        placedOnly.storyMarkdown,
+        ...Object.values(placedOnly.transclusions),
+      ].join("\n"),
+      DOCX_INTENTIONAL_OMISSIONS,
+    );
+    expect(clean).toEqual([]);
   });
 
   const incoming = listIncomingDocx();

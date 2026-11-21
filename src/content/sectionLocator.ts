@@ -36,19 +36,25 @@ export function sectionIdRegex(id: string): RegExp {
   return new RegExp(`^(?:#{1,6}\\s*)?(${escaped})(?!\\.\\d)\\s+\\S`, "gim");
 }
 
-const MAJOR_SECTION_TITLE_RE =
-  /Pengantar|Studi\s+Komunitas|Penafsiran|Interpretasi|Dialog|Percakapan|Refleksi|Praktik|Pelayanan|Penjangkauan|Kesimpulan|Community\s+Study|Biblical|Theological|Personal|Ministry|Missional|Conclusion|Introduction/i;
+/** Title cue must sit at the start of the title (after the section id). */
+const MAJOR_SECTION_TITLE_START_RE =
+  /^(?:Pengantar|Studi\s+Komunitas|Penafsiran|Interpretasi|Dialog|Percakapan|Refleksi|Praktik|Pelayanan|Penjangkauan|Kesimpulan|Community\s+Study|Biblical|Theological|Personal|Ministry|Missional|Conclusion|Introduction)\b/i;
 
 /**
  * True when a major-id match line looks like a real section title, not a
- * numbered bible verse (`1 Selanjutnya… 2 Tesalonika 3:1-2`).
+ * numbered bible verse (`1 Selanjutnya… 2 Tesalonika 3:1-2` /
+ * `2 Bertekunlah… 3 Berdoa…`).
  */
 export function isPlausibleMajorSectionLine(line: string, id: string): boolean {
   if (id.includes(".")) return true;
   const clean = stripMdHeadingMarks(line).trim();
   if (!clean) return false;
-  if (/\d+:\d+/.test(clean)) return false;
-  return MAJOR_SECTION_TITLE_RE.test(clean);
+  // Allow spaces around colon ("Kolose 4 :2-6")
+  if (/\d+\s*:\s*\d+/.test(clean)) return false;
+  const afterId = clean
+    .replace(new RegExp(`^${id.replace(/\./g, "\\.")}\\s+`), "")
+    .trim();
+  return MAJOR_SECTION_TITLE_START_RE.test(afterId);
 }
 
 function endOfLine(text: string, index: number): number {

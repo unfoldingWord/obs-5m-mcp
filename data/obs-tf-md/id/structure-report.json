@@ -1,6 +1,6 @@
 {
   "language": "id",
-  "generatedAt": "2026-11-20T20:10:03.845Z",
+  "generatedAt": "2026-11-21T00:09:06.897Z",
   "source": "docx",
   "stories": [
     {
@@ -363,7 +363,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 51,
+        "translationTermTotal": 52,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -399,7 +399,7 @@
           "hasPersonalReflection": true,
           "hasCommunityStudyInline": true,
           "hasMovement2Tx": true,
-          "hasMovement3Tx": false,
+          "hasMovement3Tx": true,
           "hasMovement4Tx": true,
           "hasMovement5Tx": true,
           "hasConclusionTx": true
@@ -408,17 +408,17 @@
       },
       "missingHeadings": [
         {
-          "key": "checking",
-          "id": "4.2",
-          "enTitle": "Movement 3 Checking"
+          "key": "journal",
+          "id": "4.1",
+          "enTitle": "Journal Reflection"
         }
       ],
       "quality": {
         "missingHeadings": [
           {
-            "key": "checking",
-            "id": "4.2",
-            "enTitle": "Movement 3 Checking"
+            "key": "journal",
+            "id": "4.1",
+            "enTitle": "Journal Reflection"
           }
         ]
       }
@@ -435,7 +435,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 36,
+        "translationTermTotal": 38,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -493,7 +493,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 37,
+        "translationTermTotal": 38,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -522,7 +522,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 21,
+        "translationTermTotal": 22,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -638,7 +638,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 22,
+        "translationTermTotal": 23,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -754,7 +754,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 27,
+        "translationTermTotal": 28,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -812,7 +812,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 21,
+        "translationTermTotal": 22,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -870,7 +870,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 16,
+        "translationTermTotal": 17,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -899,7 +899,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 15,
+        "translationTermTotal": 16,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -961,32 +961,52 @@
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
-          "hasPersonalReflection": false,
+          "hasPersonalReflection": true,
           "hasCommunityStudyInline": true,
-          "hasMovement2Tx": true,
+          "hasMovement2Tx": false,
           "hasMovement3Tx": true,
           "hasMovement4Tx": true,
           "hasMovement5Tx": true,
-          "hasConclusionTx": false
+          "hasConclusionTx": true
         },
         "storyNum": 33
       },
       "missingHeadings": [
         {
-          "key": "conclusion",
-          "id": "7",
-          "enTitle": "Conclusion"
+          "key": "drafting",
+          "id": "3.3",
+          "enTitle": "Movement 2 Drafting"
+        },
+        {
+          "key": "personalReflection",
+          "id": "4",
+          "enTitle": "Personal Reflection: Following the Teaching of the Story"
+        },
+        {
+          "key": "journal",
+          "id": "4.1",
+          "enTitle": "Journal Reflection"
         }
       ],
       "quality": {
         "missingMajorSections": [
-          "7"
+          "4"
         ],
         "missingHeadings": [
           {
-            "key": "conclusion",
-            "id": "7",
-            "enTitle": "Conclusion"
+            "key": "drafting",
+            "id": "3.3",
+            "enTitle": "Movement 2 Drafting"
+          },
+          {
+            "key": "personalReflection",
+            "id": "4",
+            "enTitle": "Personal Reflection: Following the Teaching of the Story"
+          },
+          {
+            "key": "journal",
+            "id": "4.1",
+            "enTitle": "Journal Reflection"
           }
         ]
       }
@@ -1032,7 +1052,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 28,
+        "translationTermTotal": 29,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1090,7 +1110,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 23,
+        "translationTermTotal": 25,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1119,7 +1139,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 36,
+        "translationTermTotal": 38,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1167,7 +1187,7 @@
     },
     {
       "story": 40,
-      "ok": true,
+      "ok": false,
       "inputSource": "docx",
       "softMetrics": {
         "frameCount": 9,
@@ -1177,13 +1197,13 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 16,
+        "translationTermTotal": 17,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
           "hasPersonalReflection": true,
           "hasCommunityStudyInline": true,
-          "hasMovement2Tx": true,
+          "hasMovement2Tx": false,
           "hasMovement3Tx": true,
           "hasMovement4Tx": true,
           "hasMovement5Tx": true,
@@ -1191,8 +1211,22 @@
         },
         "storyNum": 40
       },
-      "missingHeadings": [],
-      "quality": {}
+      "missingHeadings": [
+        {
+          "key": "drafting",
+          "id": "3.3",
+          "enTitle": "Movement 2 Drafting"
+        }
+      ],
+      "quality": {
+        "missingHeadings": [
+          {
+            "key": "drafting",
+            "id": "3.3",
+            "enTitle": "Movement 2 Drafting"
+          }
+        ]
+      }
     },
     {
       "story": 41,
@@ -1206,7 +1240,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 17,
+        "translationTermTotal": 19,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1235,7 +1269,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 21,
+        "translationTermTotal": 23,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1264,7 +1298,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 25,
+        "translationTermTotal": 26,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1293,7 +1327,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 16,
+        "translationTermTotal": 17,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1322,7 +1356,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 26,
+        "translationTermTotal": 27,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1341,7 +1375,7 @@
     },
     {
       "story": 46,
-      "ok": false,
+      "ok": true,
       "inputSource": "docx",
       "softMetrics": {
         "frameCount": 10,
@@ -1351,7 +1385,7 @@
         "theologicalCount": 2,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 19,
+        "translationTermTotal": 22,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1365,35 +1399,8 @@
         },
         "storyNum": 46
       },
-      "missingHeadings": [
-        {
-          "key": "intro",
-          "id": "0",
-          "enTitle": "Introduction"
-        },
-        {
-          "key": "journal",
-          "id": "4.1",
-          "enTitle": "Journal Reflection"
-        }
-      ],
-      "quality": {
-        "missingMajorSections": [
-          "0"
-        ],
-        "missingHeadings": [
-          {
-            "key": "intro",
-            "id": "0",
-            "enTitle": "Introduction"
-          },
-          {
-            "key": "journal",
-            "id": "4.1",
-            "enTitle": "Journal Reflection"
-          }
-        ]
-      }
+      "missingHeadings": [],
+      "quality": {}
     },
     {
       "story": 47,
@@ -1407,7 +1414,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 24,
+        "translationTermTotal": 26,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1423,26 +1430,13 @@
       },
       "missingHeadings": [
         {
-          "key": "intro",
-          "id": "0",
-          "enTitle": "Introduction"
-        },
-        {
           "key": "drafting",
           "id": "3.3",
           "enTitle": "Movement 2 Drafting"
         }
       ],
       "quality": {
-        "missingMajorSections": [
-          "0"
-        ],
         "missingHeadings": [
-          {
-            "key": "intro",
-            "id": "0",
-            "enTitle": "Introduction"
-          },
           {
             "key": "drafting",
             "id": "3.3",
@@ -1521,7 +1515,7 @@
         "theologicalCount": 0,
         "journalCount": 0,
         "hasInlineCommunityStudy": true,
-        "translationTermTotal": 30,
+        "translationTermTotal": 31,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,

@@ -47,6 +47,104 @@ export function unescapeDocxText(text: string): string {
   return text.replace(/\\([![\]])/g, "$1");
 }
 
+/** Normalize whitespace for coverage comparisons. */
+export function normalizeCoverageText(text: string): string {
+  return unescapeDocxText(text)
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Visible non-empty paragraph texts from a .docx (order preserved).
+ * Used by the convert script's coverage check.
+ */
+export function extractDocxParagraphTexts(docxBytes: Uint8Array): string[] {
+  let parts: Record<string, Uint8Array>;
+  try {
+    parts = unzipSync(docxBytes);
+  } catch {
+    return [];
+  }
+  const docEntry = parts["word/document.xml"] ?? parts["word\\document.xml"];
+  if (!docEntry) return [];
+  const xml = new TextDecoder().decode(docEntry);
+  const out: string[] = [];
+  for (const p of xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)) {
+    const text = normalizeCoverageText(paragraphVisibleText(p[0]!));
+    if (text) out.push(text);
+  }
+  return out;
+}
+
+/** Coverage key: ignore markdown bold and most punctuation (TX reformats terms). */
+function coverageKey(text: string): string {
+  return normalizeCoverageText(text)
+    .replace(/\*\*/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/** True when paragraph content is represented in output (exact or reflowed). */
+function paragraphAppearsInOutput(raw: string, blob: string): boolean {
+  const key = coverageKey(raw);
+  if (!key) return true;
+  if (blob.includes(key)) return true;
+  const withoutNum = coverageKey(raw.replace(/^\d+(?:\.\d+)?\s+/, ""));
+  if (withoutNum && withoutNum !== key && blob.includes(withoutNum)) {
+    return true;
+  }
+  // Cover titles like "12. Peristiwa Keluaran" → front-matter subtitle
+  const withoutStoryNum = coverageKey(raw.replace(/^\d{1,2}\.\s+/, ""));
+  if (withoutStoryNum && withoutStoryNum !== key && blob.includes(withoutStoryNum)) {
+    return true;
+  }
+  const words = key.split(" ").filter(Boolean);
+  // Translation terms / glued Q&A are split and bolded — require sliding
+  // word-window hits so reformatted content still counts as placed.
+  if (words.length >= 8) {
+    const window = 8;
+    let hits = 0;
+    let windows = 0;
+    for (let i = 0; i + window <= words.length; i += window) {
+      windows += 1;
+      if (blob.includes(words.slice(i, i + window).join(" "))) hits += 1;
+    }
+    if (windows > 0 && hits / windows >= 0.5) return true;
+  }
+  if (words.length >= 4) {
+    const head = words.slice(0, Math.min(8, words.length)).join(" ");
+    if (blob.includes(head)) return true;
+  }
+  return false;
+}
+
+/**
+ * Paragraphs from the docx that do not appear (even as a title fragment) in
+ * the combined story + transclusion output, minus the fixed intentional list.
+ */
+export function findUnplacedParagraphs(
+  paragraphs: string[],
+  outputBlob: string,
+  intentionalOmissions: readonly string[],
+): string[] {
+  const blob = coverageKey(outputBlob);
+  const intentional = new Set(
+    intentionalOmissions.map((s) => coverageKey(s)).filter(Boolean),
+  );
+  const unplaced: string[] = [];
+  for (const raw of paragraphs) {
+    const key = coverageKey(raw);
+    if (!key) continue;
+    if (intentional.has(key)) continue;
+    if (paragraphAppearsInOutput(raw, blob)) continue;
+    unplaced.push(raw);
+  }
+  return unplaced;
+}
+
 function decodeXmlEntities(text: string): string {
   return text
     .replace(/&amp;/g, "&")
@@ -126,27 +224,77 @@ function paragraphIsBold(pXml: string): boolean {
   return textRuns.every((r) => xmlHasEnabledBold(r[0]!));
 }
 
-const SECTION_TITLE_RE =
-  /Pengantar|Studi\s+Komunitas|Penafsiran|Interpretasi|Dialog|Percakapan|Refleksi|Praktik|Pelayanan|Penjangkauan|Kesimpulan|Naskah|Pemeriksaan|Teologis|Observasi|Pengamatan|Penerjemahan|Terjemahan|Diskur|Aktivitas|Pokok|Ayat|Rangkuman|Cerita\s+Alkitab|Kesaksian|Mengucapkan|Menggali|Menulis|Membaca|Mendiskusikan|Bertukar|Bernyanyi|Berdoa/i;
+/** Title cues that must appear at the *start* of a major section title. */
+const MAJOR_TITLE_START_RE =
+  /^(?:Pengantar|Studi\s+Komunitas|Penafsiran|Interpretasi|Dialog|Percakapan|Refleksi|Praktik(?:\s+Pelayanan)?|Penjangkauan(?:\s+Misi)?|Kesimpulan|Naskah|Pemeriksaan|Pengecekan)\b/i;
+
+/**
+ * Map Indonesian title text (with or without a leading number) to the
+ * structure-map id. Title wins over whatever number the Word template used
+ * (old 0–6 packs, unnumbered chrome, "Pengecekan Tim", etc.).
+ */
+export function canonicalSectionIdFromTitle(text: string): string | null {
+  const t = text
+    .trim()
+    .replace(/^#{1,9}\s*/, "")
+    .replace(/^\d+(?:\.\d+)?\s+/, "")
+    .trim();
+  if (!t || t.length > 160) return null;
+  // More specific first
+  if (/^Pemeriksaan Tim\b/i.test(t) || /^Pengecekan Tim\b/i.test(t)) {
+    return "4.2";
+  }
+  if (/^Naskah Awal(?:\s+Terjemahan)?/i.test(t)) return "3.3";
+  if (/^Refleksi Jurnal\b/i.test(t)) return "4.1";
+  if (/^Refleksi Pribadi\b/i.test(t)) return "4";
+  if (/^Praktik Pelayanan\b/i.test(t)) return "5";
+  if (/^Penjangkauan Misi\b/i.test(t)) return "6";
+  if (/^Kesimpulan\s*$/i.test(t)) return "7";
+  if (/^Pengantar\s*$/i.test(t)) return "0";
+  if (/^Pokok Pikiran Utama\s*$/i.test(t)) return "0.1";
+  if (/^Ayat Pengakuan Iman\s*$/i.test(t)) return "0.2";
+  if (/^(?:Rangkuman|Ringkasan)\s+Metanarasi\s*$/i.test(t)) return "0.3";
+  if (/^Cerita Alkitab(?:\s+Terbuka)?\s*:/i.test(t)) return "0.4";
+  if (/^Studi Komunitas\s*:/i.test(t)) return "1";
+  if (/^(?:Penafsiran|Interpretasi)\s+Alkitab/i.test(t)) return "2";
+  if (/^Pertanyaan[- ]*pertanyaan\s+(?:Observasi|Pengamatan)\b/i.test(t)) {
+    return "2.1";
+  }
+  if (/^Pertanyaan[- ]*pertanyaan\s+(?:Penerjemahan|Terjemahan)\b/i.test(t)) {
+    return "2.2";
+  }
+  if (/^(?:Dialog|Percakapan)\s+Teologis/i.test(t)) return "3";
+  // "Diskurus" typo in some Word files (e.g. story 7)
+  if (/^Pertanyaan[- ]*pertanyaan\s+Diskur(?:sus|us)/i.test(t)) return "3.1";
+  if (/^Pertanyaan[- ]*pertanyaan\s+Teologis/i.test(t)) return "3.2";
+  return null;
+}
 
 /**
  * Numbered lines that are real structure headings (not bible refs like
- * "1 Korintus 1:10-13" or quantities like "1.5 juta orang").
+ * "1 Korintus 1:10-13", mid-paragraph "3 Berdoa…", or "1.5 juta orang").
  */
 export function isNumberedSectionHeading(text: string): boolean {
   const t = text.trim();
   if (/^\d{2}-\d{2}$/.test(t)) return false;
-  if (/\d+:\d+/.test(t)) return false; // verse refs anywhere on the line
+  // Verse refs (allow spaces around the colon: "Kolose 4 :2-6")
+  if (/\d+\s*:\s*\d+/.test(t)) return false;
   if (/^\d+\.\d+\s+\S/.test(t)) {
-    // Subsections (0.1, 1.4, 2.1, …): accept activity/structure titles;
-    // reject quantity prose like "1.5 juta orang".
     if (/^\d+\.\d+\s+(?:juta|ribu|persen|%|orang|meter|km)\b/i.test(t)) {
       return false;
     }
+    // Long prose starting with N.N is not a heading
+    const rest = t.replace(/^\d+\.\d+\s+/, "");
+    if (rest.length > 120) return false;
     return true;
   }
-  if (!/^[0-7]\s+\S/.test(t)) return false;
-  return SECTION_TITLE_RE.test(t);
+  const major = /^([0-7])\s+(\S.*)$/.exec(t);
+  if (!major) return false;
+  const after = major[2]!;
+  // Title cue at the start only — "2 Bertekunlah… 3 Berdoa…" must not match
+  // just because "Berdoa" appears later in the verse.
+  if (MAJOR_TITLE_START_RE.test(after)) return true;
+  return canonicalSectionIdFromTitle(t) != null;
 }
 
 /**
@@ -157,30 +305,12 @@ export function inferUnnumberedSectionId(text: string): string | null {
   const t = text.trim();
   if (!t || t.length > 160) return null;
   if (/^\d+(?:\.\d+)?\b/.test(t)) return null; // already numbered
-  if (/^Pokok Pikiran Utama\s*$/i.test(t)) return "0.1";
-  if (/^Ayat Pengakuan Iman\s*$/i.test(t)) return "0.2";
-  if (/^Rangkuman Metanarasi\s*$/i.test(t)) return "0.3";
-  if (/^Cerita Alkitab(?:\s+Terbuka)?\s*:/i.test(t)) return "0.4";
-  if (/^Studi Komunitas\s*:/i.test(t)) return "1";
-  if (/^(?:Penafsiran|Interpretasi)\s+Alkitab/i.test(t)) return "2";
-  if (/^Pertanyaan[- ]*pertanyaan\s+(?:Observasi|Pengamatan)\s*$/i.test(t)) {
-    return "2.1";
-  }
-  if (/^Pertanyaan[- ]*pertanyaan\s+(?:Penerjemahan|Terjemahan)\s*$/i.test(t)) {
-    return "2.2";
-  }
-  if (/^(?:Dialog|Percakapan)\s+Teologis/i.test(t)) return "3";
-  // "Diskurus" appears as a typo in some Word files (e.g. story 7)
-  if (/^Pertanyaan[- ]*pertanyaan\s+Diskur(?:sus|us)/i.test(t)) return "3.1";
-  if (/^Pertanyaan[- ]*pertanyaan\s+Teologis/i.test(t)) return "3.2";
-  if (/^Naskah Awal(?:\s+Terjemahan)?/i.test(t)) return "3.3";
-  if (/^Refleksi Pribadi/i.test(t)) return "4";
-  if (/^Refleksi Jurnal/i.test(t)) return "4.1";
-  if (/^Pemeriksaan Tim/i.test(t)) return "4.2";
-  if (/^Praktik Pelayanan/i.test(t)) return "5";
-  if (/^Penjangkauan Misi/i.test(t)) return "6";
-  if (/^Kesimpulan\s*$/i.test(t)) return "7";
-  return null;
+  return canonicalSectionIdFromTitle(t);
+}
+
+/** Title text with any leading section number removed. */
+function titleWithoutSectionNumber(text: string): string {
+  return text.trim().replace(/^\d+(?:\.\d+)?\s+/, "").trim();
 }
 
 /**
@@ -208,6 +338,37 @@ function emitParagraphLines(
   return line ? [line] : [];
 }
 
+/**
+ * Emit a structure heading using the canonical map id when the title is known
+ * (so old 0–6 templates still locate drafting/checking/ministry/…). Unknown
+ * numbered lines (e.g. "4.1 Pelayanan Gereja") keep a heading but drop the
+ * colliding source number.
+ */
+function emitCanonicalHeading(
+  text: string,
+  fallbackLevel: number,
+  sections: StructureSection[],
+): string {
+  const t = text.trim();
+  const canonical = canonicalSectionIdFromTitle(t);
+  if (canonical) {
+    const lvl = levelForSectionId(canonical, sections);
+    const title = titleWithoutSectionNumber(t);
+    return `${"#".repeat(lvl)} ${canonical} ${title}`;
+  }
+  // Non-structure numbered heading (ministry sub-activities, etc.)
+  if (/^\d+\.\d+\s+\S/.test(t) && !/\d+\s*:\s*\d+/.test(t)) {
+    const title = titleWithoutSectionNumber(t);
+    return `${"#".repeat(fallbackLevel || 3)} ${title}`;
+  }
+  if (isNumberedSectionHeading(t)) {
+    const id = /^(\d+(?:\.\d+)?)/.exec(t)?.[1] ?? "0";
+    const lvl = levelForSectionId(id, sections);
+    return `${"#".repeat(lvl)} ${t}`;
+  }
+  return `${"#".repeat(fallbackLevel)} ${t}`;
+}
+
 function emitParagraph(
   text: string,
   style: string,
@@ -223,39 +384,26 @@ function emitParagraph(
   // Heading style: only known section headings become markdown headings.
   // Verse / body paragraphs wrongly tagged HeadingN stay as plain text.
   if (level != null) {
-    if (isNumberedSectionHeading(t)) {
-      return `${"#".repeat(level)} ${t}`;
+    if (isNumberedSectionHeading(t) || canonicalSectionIdFromTitle(t)) {
+      return emitCanonicalHeading(t, level, sections);
     }
     // HeadingN + "1.1 …" activity lines: keep as headings even when the
     // activity title lacks a keyword cue (still reject verse citations).
-    if (/^\d+\.\d+\s+\S/.test(t) && !/\d+:\d+/.test(t)) {
-      return `${"#".repeat(level)} ${t}`;
-    }
-    const inferredId = inferUnnumberedSectionId(t);
-    if (inferredId) {
-      const lvl = levelForSectionId(inferredId, sections);
-      if (t.startsWith(inferredId)) return `${"#".repeat(lvl)} ${t}`;
-      return `${"#".repeat(lvl)} ${inferredId} ${t}`;
+    if (/^\d+\.\d+\s+\S/.test(t) && !/\d+\s*:\s*\d+/.test(t)) {
+      return emitCanonicalHeading(t, level, sections);
     }
     return t;
   }
 
   // Plain / bold fallback: numbered structure headings
   if (isNumberedSectionHeading(t)) {
-    const id = /^(\d+(?:\.\d+)?)/.exec(t)?.[1] ?? "0";
-    const lvl = levelForSectionId(id, sections);
-    return `${"#".repeat(lvl)} ${t}`;
+    return emitCanonicalHeading(t, 2, sections);
   }
 
   // Unnumbered titles (common when Heading styles were lost; require bold)
   const inferredId = inferUnnumberedSectionId(t);
   if (inferredId && isBold) {
-    const lvl = levelForSectionId(inferredId, sections);
-    // Prepend id so locateStructureSections can find the slot
-    if (t.startsWith(inferredId)) {
-      return `${"#".repeat(lvl)} ${t}`;
-    }
-    return `${"#".repeat(lvl)} ${inferredId} ${t}`;
+    return emitCanonicalHeading(t, levelForSectionId(inferredId, sections), sections);
   }
 
   return t;
@@ -276,6 +424,63 @@ function paragraphVisibleText(pXml: string): string {
     }
   }
   return out;
+}
+
+/**
+ * When Word omits "4.1 Refleksi Jurnal" but still has journal questions
+ * between personal reflection and checking, insert the canonical heading so
+ * convertPdfTextToObsTfMd packages them under Jurnal (stories 46 etc.).
+ */
+export function ensureJournalSection(plainText: string): string {
+  if (
+    /^(#{1,9}\s*)?4\.1\b/m.test(plainText) ||
+    /^(#{1,9}\s*)?[^\n]*Refleksi Jurnal\b/im.test(plainText)
+  ) {
+    return plainText;
+  }
+  const reflRe =
+    /^(#{1,9}\s*)?4(?!\.\d)\s+.*Refleksi Pribadi.*$/im;
+  const refl = reflRe.exec(plainText);
+  if (!refl || refl.index === undefined) return plainText;
+  const afterStart = refl.index + refl[0].length;
+  const after = plainText.slice(afterStart);
+  const checkRe = /^(#{1,9}\s*)?4\.2\b.*$/im;
+  const check = checkRe.exec(after);
+  if (!check || check.index === undefined) return plainText;
+  const between = after.slice(0, check.index);
+  const bodyLines = between
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  // Need more than the personal-reflection intro blurb
+  if (bodyLines.length < 2) return plainText;
+  // Insert after the first non-empty line (intro), before journal questions
+  let seen = 0;
+  let insertAt = -1;
+  const betweenStart = afterStart;
+  for (let i = 0; i < between.length; i++) {
+    if (between[i] === "\n") {
+      const lineStart =
+        between.lastIndexOf("\n", i - 1) + 1;
+      const line = between.slice(lineStart, i).trim();
+      if (line) {
+        seen += 1;
+        if (seen === 1) {
+          insertAt = betweenStart + i + 1;
+          break;
+        }
+      }
+    }
+  }
+  if (insertAt < 0) {
+    // Intro has no trailing newline before checking — insert before checking
+    insertAt = afterStart + check.index;
+  }
+  return (
+    plainText.slice(0, insertAt) +
+    "### 4.1 Refleksi Jurnal\n" +
+    plainText.slice(insertAt)
+  );
 }
 
 /**
@@ -333,7 +538,7 @@ export function extractDocxPlainText(
       }
     }
   }
-  return lines.join("\n") + "\n";
+  return ensureJournalSection(lines.join("\n") + "\n");
 }
 
 function findMissingHeadings(
