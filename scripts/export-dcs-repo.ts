@@ -51,8 +51,8 @@ const LANG_META: Record<
     title: "Cerita Alkitab Terbuka + Formasi Teologis (Five Movements)",
     description:
       "Open Bible Stories + Theological Formation (Five Movements) in Indonesian. " +
-      "Converted from self-hosted Indonesian PDFs into en_obs_tf-compatible markdown " +
-      "for Door43. Source PDFs: unfoldingWord/bt-servant-engine#215. License CC BY-SA 4.0.",
+      "Converted from the Indonesian Five Movements Word documents (all 50 stories) into en_obs_tf-compatible markdown " +
+      "for Door43. Earlier drafts of stories 1–16 came from the Indonesian PDFs (unfoldingWord/bt-servant-engine#215). License CC BY-SA 4.0.",
     relation: ["id/obs", "en/obs"],
   },
 };
@@ -179,7 +179,7 @@ ${meta.title}
 
 Resource Container (rc0.2) for **OBS Theological Formation**, language \`${options.language}\`.
 
-Generated from Indonesian Five Movements PDFs by [obs-5m-mcp](https://github.com/unfoldingWord/obs-5m-mcp) (\`npm run export:dcs\`).
+Generated from Indonesian Five Movements Word documents by [obs-5m-mcp](https://github.com/unfoldingWord/obs-5m-mcp) (\`npm run export:dcs\`).
 
 ## Contents
 
@@ -198,7 +198,7 @@ Structural headings follow English \`en_obs_tf\` so tools can parse movements th
 \`\`\`bash
 git init
 git add .
-git commit -m "Initial ${options.repoName} from Indonesian OBS-TF PDFs"
+git commit -m "Initial ${options.repoName} from Indonesian OBS-TF Word documents"
 git branch -M master
 git remote add origin https://git.door43.org/<org>/${options.repoName}.git
 git push -u origin master
@@ -218,13 +218,13 @@ curl -s "https://git.door43.org/api/v1/catalog/search?topic=tc-ready&stage=prod&
 ## Source
 
 - English structure reference: \`unfoldingWord/en_obs_tf\`
-- Indonesian PDF pack: [bt-servant-engine#215](https://github.com/unfoldingWord/bt-servant-engine/issues/215)
+- Indonesian Word source: Drive folder «71.22 5mOBS Indonesian» (all 50 stories); earlier drafts of stories 1–16: [bt-servant-engine#215](https://github.com/unfoldingWord/bt-servant-engine/issues/215) PDFs
 - Local export path: \`${options.outDir}\`
 
 ## Notes
 
 - Checking level is set to \`1\` (converted draft). Raise after human review.
-- Stories beyond the PDF pack are not included yet.
+- All 50 stories are included when \`data/obs-tf-md/id/\` has been converted from the Word pack.
 - Community Study is story-unique and embedded inline in each \`obs_story_N.md\`.
 - Shared movements/conclusion match English \`en_obs_tf\`: \`![[movement_2_drafting]]\`, \`![[movement_3_checking]]\`, \`![[movement_4]]\`, \`![[movement_5]]\`, \`![[conclusion]]\`.
 - When a story's movement/conclusion wording diverges from the shared template, that section is inlined into the story instead of linked.
@@ -238,7 +238,7 @@ This work is licensed under a Creative Commons Attribution-ShareAlike 4.0 Intern
 
 https://creativecommons.org/licenses/by-sa/4.0/
 
-Attribution: unfoldingWord® and partners. Indonesian Five Movements PDF content converted for Door43 distribution.
+Attribution: unfoldingWord® and partners. Indonesian Five Movements Word content converted for Door43 distribution.
 
 Source English resource: unfoldingWord Open Bible Stories + Theological Formation (\`en_obs_tf\`).
 `;
