@@ -1,0 +1,207 @@
+{
+ "note": "T-084 baseline: what src/content/obsTfParser.ts read per story BEFORE the T-084 parser and merge changes. `id` = data/obs-tf-md/id/bundle.json at the commit named in idSource; `en` = unfoldingWord/en_obs-tf measured once at enSource. summary/bibleLine are 1 when the parser reads them, else 0. Fixed data: never regenerate from later output.",
+ "idSource": "obs-5m-mcp feat/docx-converter b8ee4ac data/obs-tf-md/id/bundle.json",
+ "enSource": "https://git.door43.org/unfoldingWord/en_obs-tf master 59f74b7",
+ "stories": {
+  "1": {
+   "id": {"frames":16,"observationFrames":16,"observationQuestions":39,"translationFrames":16,"translationTerms":29,"discourse":4,"theological":3,"journal":5,"summary":1,"bibleLine":1},
+   "en": {"frames":16,"observationFrames":16,"observationQuestions":39,"translationFrames":16,"translationTerms":29,"discourse":4,"theological":3,"journal":5,"summary":1,"bibleLine":1}
+  },
+  "2": {
+   "id": {"frames":12,"observationFrames":12,"observationQuestions":26,"translationFrames":12,"translationTerms":29,"discourse":5,"theological":3,"journal":3,"summary":1,"bibleLine":1},
+   "en": {"frames":12,"observationFrames":12,"observationQuestions":26,"translationFrames":12,"translationTerms":30,"discourse":5,"theological":3,"journal":3,"summary":1,"bibleLine":1}
+  },
+  "3": {
+   "id": {"frames":16,"observationFrames":16,"observationQuestions":34,"translationFrames":16,"translationTerms":36,"discourse":5,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":16,"observationFrames":16,"observationQuestions":34,"translationFrames":16,"translationTerms":36,"discourse":5,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "4": {
+   "id": {"frames":9,"observationFrames":9,"observationQuestions":26,"translationFrames":9,"translationTerms":23,"discourse":3,"theological":3,"journal":3,"summary":1,"bibleLine":1},
+   "en": {"frames":9,"observationFrames":9,"observationQuestions":26,"translationFrames":9,"translationTerms":23,"discourse":3,"theological":3,"journal":3,"summary":1,"bibleLine":1}
+  },
+  "5": {
+   "id": {"frames":10,"observationFrames":10,"observationQuestions":24,"translationFrames":10,"translationTerms":24,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":10,"observationFrames":10,"observationQuestions":24,"translationFrames":10,"translationTerms":24,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "6": {
+   "id": {"frames":7,"observationFrames":7,"observationQuestions":16,"translationFrames":7,"translationTerms":20,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":7,"observationFrames":7,"observationQuestions":16,"translationFrames":7,"translationTerms":20,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "7": {
+   "id": {"frames":10,"observationFrames":10,"observationQuestions":23,"translationFrames":10,"translationTerms":26,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":10,"observationFrames":10,"observationQuestions":23,"translationFrames":10,"translationTerms":26,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "8": {
+   "id": {"frames":15,"observationFrames":15,"observationQuestions":32,"translationFrames":15,"translationTerms":45,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":15,"observationFrames":15,"observationQuestions":32,"translationFrames":15,"translationTerms":45,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "9": {
+   "id": {"frames":15,"observationFrames":15,"observationQuestions":30,"translationFrames":15,"translationTerms":41,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":15,"observationFrames":15,"observationQuestions":30,"translationFrames":15,"translationTerms":42,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "10": {
+   "id": {"frames":12,"observationFrames":12,"observationQuestions":27,"translationFrames":12,"translationTerms":29,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":12,"observationFrames":12,"observationQuestions":27,"translationFrames":12,"translationTerms":29,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "11": {
+   "id": {"frames":8,"observationFrames":8,"observationQuestions":17,"translationFrames":8,"translationTerms":18,"discourse":4,"theological":3,"journal":3,"summary":1,"bibleLine":0},
+   "en": {"frames":8,"observationFrames":8,"observationQuestions":17,"translationFrames":8,"translationTerms":19,"discourse":4,"theological":3,"journal":3,"summary":1,"bibleLine":1}
+  },
+  "12": {
+   "id": {"frames":14,"observationFrames":14,"observationQuestions":28,"translationFrames":14,"translationTerms":28,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":0},
+   "en": {"frames":14,"observationFrames":14,"observationQuestions":28,"translationFrames":14,"translationTerms":42,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "13": {
+   "id": {"frames":15,"observationFrames":15,"observationQuestions":37,"translationFrames":15,"translationTerms":52,"discourse":5,"theological":4,"journal":4,"summary":1,"bibleLine":0},
+   "en": {"frames":15,"observationFrames":15,"observationQuestions":37,"translationFrames":15,"translationTerms":52,"discourse":5,"theological":4,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "14": {
+   "id": {"frames":15,"observationFrames":15,"observationQuestions":34,"translationFrames":15,"translationTerms":44,"discourse":5,"theological":3,"journal":0,"summary":1,"bibleLine":0},
+   "en": {"frames":15,"observationFrames":15,"observationQuestions":34,"translationFrames":15,"translationTerms":44,"discourse":5,"theological":3,"journal":0,"summary":1,"bibleLine":1}
+  },
+  "15": {
+   "id": {"frames":13,"observationFrames":13,"observationQuestions":27,"translationFrames":13,"translationTerms":38,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":0},
+   "en": {"frames":13,"observationFrames":13,"observationQuestions":27,"translationFrames":13,"translationTerms":38,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "16": {
+   "id": {"frames":18,"observationFrames":18,"observationQuestions":46,"translationFrames":18,"translationTerms":55,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":18,"observationFrames":18,"observationQuestions":46,"translationFrames":18,"translationTerms":56,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "17": {
+   "id": {"frames":14,"observationFrames":14,"observationQuestions":41,"translationFrames":14,"translationTerms":38,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":14,"observationFrames":14,"observationQuestions":41,"translationFrames":14,"translationTerms":39,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "18": {
+   "id": {"frames":13,"observationFrames":13,"observationQuestions":24,"translationFrames":13,"translationTerms":22,"discourse":3,"theological":4,"journal":5,"summary":1,"bibleLine":1},
+   "en": {"frames":13,"observationFrames":13,"observationQuestions":24,"translationFrames":13,"translationTerms":24,"discourse":3,"theological":4,"journal":5,"summary":1,"bibleLine":1}
+  },
+  "19": {
+   "id": {"frames":18,"observationFrames":18,"observationQuestions":45,"translationFrames":18,"translationTerms":58,"discourse":5,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":18,"observationFrames":18,"observationQuestions":45,"translationFrames":18,"translationTerms":58,"discourse":5,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "20": {
+   "id": {"frames":13,"observationFrames":13,"observationQuestions":37,"translationFrames":13,"translationTerms":39,"discourse":4,"theological":3,"journal":3,"summary":1,"bibleLine":1},
+   "en": {"frames":13,"observationFrames":13,"observationQuestions":37,"translationFrames":13,"translationTerms":39,"discourse":4,"theological":3,"journal":3,"summary":1,"bibleLine":1}
+  },
+  "21": {
+   "id": {"frames":14,"observationFrames":15,"observationQuestions":36,"translationFrames":15,"translationTerms":37,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":14,"observationFrames":15,"observationQuestions":36,"translationFrames":15,"translationTerms":37,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "22": {
+   "id": {"frames":7,"observationFrames":7,"observationQuestions":24,"translationFrames":7,"translationTerms":23,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":7,"observationFrames":7,"observationQuestions":24,"translationFrames":7,"translationTerms":24,"discourse":2,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "23": {
+   "id": {"frames":10,"observationFrames":10,"observationQuestions":30,"translationFrames":10,"translationTerms":31,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":10,"observationFrames":10,"observationQuestions":31,"translationFrames":10,"translationTerms":31,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "24": {
+   "id": {"frames":9,"observationFrames":9,"observationQuestions":24,"translationFrames":9,"translationTerms":30,"discourse":4,"theological":4,"journal":5,"summary":1,"bibleLine":1},
+   "en": {"frames":9,"observationFrames":9,"observationQuestions":24,"translationFrames":9,"translationTerms":31,"discourse":4,"theological":4,"journal":5,"summary":1,"bibleLine":1}
+  },
+  "25": {
+   "id": {"frames":8,"observationFrames":8,"observationQuestions":25,"translationFrames":8,"translationTerms":23,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":8,"observationFrames":8,"observationQuestions":25,"translationFrames":8,"translationTerms":23,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "26": {
+   "id": {"frames":10,"observationFrames":10,"observationQuestions":32,"translationFrames":10,"translationTerms":29,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":10,"observationFrames":10,"observationQuestions":32,"translationFrames":10,"translationTerms":29,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "27": {
+   "id": {"frames":11,"observationFrames":11,"observationQuestions":24,"translationFrames":11,"translationTerms":28,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":11,"observationFrames":11,"observationQuestions":24,"translationFrames":11,"translationTerms":28,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "28": {
+   "id": {"frames":10,"observationFrames":10,"observationQuestions":22,"translationFrames":10,"translationTerms":25,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":10,"observationFrames":10,"observationQuestions":22,"translationFrames":10,"translationTerms":25,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "29": {
+   "id": {"frames":9,"observationFrames":9,"observationQuestions":20,"translationFrames":9,"translationTerms":25,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":9,"observationFrames":9,"observationQuestions":20,"translationFrames":9,"translationTerms":25,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "30": {
+   "id": {"frames":9,"observationFrames":0,"observationQuestions":0,"translationFrames":9,"translationTerms":18,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":9,"observationFrames":9,"observationQuestions":20,"translationFrames":9,"translationTerms":21,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "31": {
+   "id": {"frames":8,"observationFrames":0,"observationQuestions":0,"translationFrames":8,"translationTerms":19,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":8,"observationFrames":8,"observationQuestions":18,"translationFrames":8,"translationTerms":20,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "32": {
+   "id": {"frames":16,"observationFrames":0,"observationQuestions":0,"translationFrames":16,"translationTerms":36,"discourse":4,"theological":4,"journal":4,"summary":0,"bibleLine":1},
+   "en": {"frames":16,"observationFrames":16,"observationQuestions":31,"translationFrames":16,"translationTerms":36,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "33": {
+   "id": {"frames":9,"observationFrames":9,"observationQuestions":24,"translationFrames":9,"translationTerms":25,"discourse":5,"theological":3,"journal":0,"summary":0,"bibleLine":1},
+   "en": {"frames":9,"observationFrames":9,"observationQuestions":24,"translationFrames":9,"translationTerms":25,"discourse":5,"theological":3,"journal":0,"summary":1,"bibleLine":1}
+  },
+  "34": {
+   "id": {"frames":10,"observationFrames":10,"observationQuestions":23,"translationFrames":10,"translationTerms":29,"discourse":2,"theological":3,"journal":5,"summary":1,"bibleLine":1},
+   "en": {"frames":10,"observationFrames":10,"observationQuestions":23,"translationFrames":10,"translationTerms":31,"discourse":2,"theological":3,"journal":5,"summary":1,"bibleLine":1}
+  },
+  "35": {
+   "id": {"frames":13,"observationFrames":13,"observationQuestions":28,"translationFrames":13,"translationTerms":30,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":13,"observationFrames":13,"observationQuestions":28,"translationFrames":13,"translationTerms":32,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "36": {
+   "id": {"frames":7,"observationFrames":7,"observationQuestions":19,"translationFrames":7,"translationTerms":18,"discourse":3,"theological":2,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":7,"observationFrames":7,"observationQuestions":18,"translationFrames":7,"translationTerms":20,"discourse":4,"theological":2,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "37": {
+   "id": {"frames":11,"observationFrames":11,"observationQuestions":32,"translationFrames":11,"translationTerms":25,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":11,"observationFrames":11,"observationQuestions":32,"translationFrames":11,"translationTerms":28,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "38": {
+   "id": {"frames":15,"observationFrames":15,"observationQuestions":49,"translationFrames":15,"translationTerms":39,"discourse":4,"theological":3,"journal":5,"summary":1,"bibleLine":1},
+   "en": {"frames":15,"observationFrames":15,"observationQuestions":49,"translationFrames":15,"translationTerms":42,"discourse":4,"theological":3,"journal":5,"summary":1,"bibleLine":1}
+  },
+  "39": {
+   "id": {"frames":12,"observationFrames":12,"observationQuestions":35,"translationFrames":12,"translationTerms":35,"discourse":4,"theological":3,"journal":5,"summary":0,"bibleLine":1},
+   "en": {"frames":12,"observationFrames":12,"observationQuestions":36,"translationFrames":12,"translationTerms":35,"discourse":4,"theological":3,"journal":5,"summary":1,"bibleLine":1}
+  },
+  "40": {
+   "id": {"frames":9,"observationFrames":9,"observationQuestions":26,"translationFrames":9,"translationTerms":17,"discourse":4,"theological":3,"journal":5,"summary":1,"bibleLine":1},
+   "en": {"frames":9,"observationFrames":9,"observationQuestions":26,"translationFrames":9,"translationTerms":23,"discourse":4,"theological":3,"journal":5,"summary":1,"bibleLine":1}
+  },
+  "41": {
+   "id": {"frames":8,"observationFrames":8,"observationQuestions":20,"translationFrames":8,"translationTerms":19,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":8,"observationFrames":8,"observationQuestions":20,"translationFrames":8,"translationTerms":21,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "42": {
+   "id": {"frames":11,"observationFrames":11,"observationQuestions":37,"translationFrames":11,"translationTerms":24,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":11,"observationFrames":11,"observationQuestions":37,"translationFrames":11,"translationTerms":29,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "43": {
+   "id": {"frames":13,"observationFrames":13,"observationQuestions":32,"translationFrames":13,"translationTerms":26,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":13,"observationFrames":13,"observationQuestions":32,"translationFrames":13,"translationTerms":30,"discourse":4,"theological":4,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "44": {
+   "id": {"frames":9,"observationFrames":9,"observationQuestions":27,"translationFrames":9,"translationTerms":17,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":9,"observationFrames":9,"observationQuestions":27,"translationFrames":9,"translationTerms":24,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "45": {
+   "id": {"frames":13,"observationFrames":13,"observationQuestions":35,"translationFrames":13,"translationTerms":28,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":13,"observationFrames":13,"observationQuestions":36,"translationFrames":13,"translationTerms":29,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "46": {
+   "id": {"frames":10,"observationFrames":10,"observationQuestions":37,"translationFrames":10,"translationTerms":22,"discourse":3,"theological":2,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":10,"observationFrames":10,"observationQuestions":38,"translationFrames":10,"translationTerms":26,"discourse":3,"theological":2,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "47": {
+   "id": {"frames":14,"observationFrames":14,"observationQuestions":35,"translationFrames":14,"translationTerms":27,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":14,"observationFrames":14,"observationQuestions":38,"translationFrames":14,"translationTerms":28,"discourse":4,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "48": {
+   "id": {"frames":14,"observationFrames":14,"observationQuestions":24,"translationFrames":14,"translationTerms":29,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":14,"observationFrames":14,"observationQuestions":41,"translationFrames":14,"translationTerms":30,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "49": {
+   "id": {"frames":18,"observationFrames":18,"observationQuestions":21,"translationFrames":18,"translationTerms":28,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":18,"observationFrames":18,"observationQuestions":48,"translationFrames":18,"translationTerms":29,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  },
+  "50": {
+   "id": {"frames":17,"observationFrames":17,"observationQuestions":17,"translationFrames":17,"translationTerms":31,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1},
+   "en": {"frames":17,"observationFrames":17,"observationQuestions":44,"translationFrames":17,"translationTerms":39,"discourse":3,"theological":3,"journal":4,"summary":1,"bibleLine":1}
+  }
+ }
+}
