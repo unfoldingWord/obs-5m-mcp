@@ -13,8 +13,14 @@
  * BAHTRAKU_COMMIT; content is data only). Rules: src/content/bahtrakuMerge.ts.
  * Report: data/obs-tf-md/id/bahtraku-merge-report.json.
  * `--dry-run` writes nothing except the merge report given by `--merge-report`.
+ *
+ * Review (T-086): the decisions in data/obs-tf-md/id/review-decisions.json
+ * (`npm run review:id`) are applied at the end of the merge (cases and forms)
+ * and to the final text (anomaly edits). Code decisions change nothing. The run
+ * exits 1 while a decision is invalid and unresolved (ours is kept for it).
  */
 
+import { existsSync, readFileSync } from "node:fs";
 import {
   mkdir,
   readFile,
@@ -34,6 +40,12 @@ import {
   stringifyMergeReport,
   type StoryMergeResult,
 } from "../src/content/bahtrakuMerge.js";
+import {
+  applyAnomalyEdits,
+  createReviewApplier,
+  parseDecisionsFile,
+  type Problem,
+} from "../src/content/reviewDecisions.js";
 import {
   convertDocxToObsTfMd,
   extractDocxParagraphTexts,
@@ -108,6 +120,7 @@ const BAHTRAKU_REPO = "https://git.door43.org/bahtraku/id_obs_tf";
 /** The commit T-084 merges from (24 Nov, «add obs story 11-50»). */
 const BAHTRAKU_COMMIT = "1992881978d90e3a408fadbbf5322cfd162149da";
 const MERGE_REPORT_PATH = path.join(OUT_DIR, "bahtraku-merge-report.json");
+const REVIEW_DECISIONS_PATH = path.join(OUT_DIR, "review-decisions.json");
 
 const DOCX_BASENAME = /^OBS (\d+) \(Indonesia\)\.docx$/i;
 const SHARED_TX = new Set([
@@ -456,6 +469,24 @@ async function main() {
   const storyFilter = argValue("--story");
   const map = loadStructureMap(LANG);
   const bahtraku = await loadBahtraku(BAHTRAKU_DIR);
+  // T-086 review decisions (none, or code-only: the output does not change)
+  const reviewDecisions = existsSync(REVIEW_DECISIONS_PATH)
+    ? parseDecisionsFile(readFileSync(REVIEW_DECISIONS_PATH, "utf8")).decisions
+    : [];
+  const reviewApplier = createReviewApplier(reviewDecisions);
+  const reviewProblems: Problem[] = [];
+  const reviewAnomaliesApplied: string[] = [];
+  const applyReviewAnomalies = (
+    story: number,
+    part: "story" | "community" | "shared",
+    markdown: string,
+    name?: string,
+  ): string => {
+    const r = applyAnomalyEdits({ story, part, markdown, name }, reviewDecisions);
+    reviewProblems.push(...r.problems);
+    reviewAnomaliesApplied.push(...r.applied);
+    return r.markdown;
+  };
   const mergeByStory: Array<{ story: number; results: StoryMergeResult[] }> = [];
   const mergeReportPath = argValue("--merge-report") ?? MERGE_REPORT_PATH;
   if (DRY_RUN && !argValue("--merge-report")) {
@@ -704,8 +735,8 @@ async function main() {
     if (theirStory == null) {
       throw new Error(`No obs_story_${storyNum}.md in ${BAHTRAKU_DIR}`);
     }
-    const storyMerge = mergeBahtrakuStory(storyMarkdown, theirStory, storyNum);
-    storyMarkdown = storyMerge.markdown;
+    const storyMerge = mergeBahtrakuStory(storyMarkdown, theirStory, storyNum, reviewApplier.mergeHook());
+    storyMarkdown = applyReviewAnomalies(storyNum, "story", storyMerge.markdown);
     const mergeResults: StoryMergeResult[] = [storyMerge];
     const ourStudy = communityByStory.get(storyNum);
     if (ourStudy) {
@@ -713,8 +744,9 @@ async function main() {
         ourStudy,
         extractTheirCommunityStudy(theirStory, bahtraku.unitFiles),
         storyNum,
+        reviewApplier.mergeHook(),
       );
-      communityByStory.set(storyNum, csMerge.markdown);
+      communityByStory.set(storyNum, applyReviewAnomalies(storyNum, "community", csMerge.markdown));
       mergeResults.push(csMerge);
     }
     mergeByStory.push({ story: storyNum, results: mergeResults });
@@ -899,8 +931,10 @@ async function main() {
   const divergentTx: Array<Record<string, unknown>> = [];
   for (const [file, variants] of Object.entries(sharedTxCandidates)) {
     const best = pickBestSharedVariant(variants.map((v) => v.content));
-    await writeOut(path.join(TRANS_DIR, file), best);
-    bundle.transclusions[file] = best;
+    // T-086 anomaly edits on the published shared text (variants compare with the unedited pick)
+    const reviewed = applyReviewAnomalies(0, "shared", best, file);
+    await writeOut(path.join(TRANS_DIR, file), reviewed);
+    bundle.transclusions[file] = reviewed;
     const base = file.replace(/\.md$/i, "");
     console.log(
       `Shared TX ${file}: picked among ${variants.length} story variants (${best.length} chars)`,
@@ -1101,6 +1135,21 @@ async function main() {
       `Wrote ${mergeReportPath} (${mergeReport.totals.differences} differences, ` +
         `${mergeReport.unclassified.length} unclassified: ours kept)`,
     );
+  }
+
+  // T-086 review decisions
+  {
+    const applied = reviewApplier.applied().length + reviewAnomaliesApplied.length;
+    if (applied) console.log(`Review decisions applied: ${applied} (see review-report.json)`);
+    for (const s of reviewApplier.skippedForms()) {
+      console.warn(`  form ${s.key} could not be applied to ${s.caseKey}: ours kept`);
+    }
+    const problems = [...reviewApplier.problems(), ...reviewProblems];
+    if (problems.length) {
+      for (const p of problems) console.error(`  invalid review decision ${p.key}: ${p.reason}`);
+      console.error(`${problems.length} invalid review decision(s) unresolved: ours kept; run npm run review:id`);
+      process.exitCode = 1;
+    }
   }
 
   if (mergedQualityFlags.length) {

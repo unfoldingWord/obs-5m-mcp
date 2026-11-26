@@ -51,6 +51,23 @@ export type BoldRejectReason =
   | "repeated-label"
   | "term-not-at-start-of-ours";
 
+/**
+ * T-086: review decisions applied at the end of the merge. Called once per
+ * unclassified difference; returns the replacement for our text (same form as
+ * `ours`: headings without `#`) or null to keep ours. The merge report part of
+ * the result (diffs, bolds, counts) never changes: only `markdown` does.
+ */
+export interface MergeReviewHook {
+  decide(d: {
+    story: number;
+    part: "story" | "community";
+    block: string;
+    unit: number;
+    ours: string;
+    theirs: string;
+  }): string | null;
+}
+
 export interface StoryMergeResult {
   story: number;
   /** `story` file or `community` study section. */
@@ -154,7 +171,7 @@ export function textsEqual(a: string, b: string): boolean {
 /* Segmentation                                                        */
 /* ------------------------------------------------------------------ */
 
-interface Unit {
+export interface Unit {
   text: string;
   /** First and last line index (inclusive) in the source lines. */
   start: number;
@@ -164,7 +181,7 @@ interface Unit {
   trailing?: string;
 }
 
-interface Block {
+export interface Block {
   key: string;
   units: Unit[];
 }
@@ -199,7 +216,8 @@ function isIgnorableLine(t: string): boolean {
   );
 }
 
-function segment(md: string): { lines: string[]; blocks: Block[] } {
+/** Blocks and units of a markdown file, keyed as in the merge (T-086 reads them too). */
+export function segment(md: string): { lines: string[]; blocks: Block[] } {
   const lines = md.replace(/\r\n/g, "\n").split("\n");
   const blocks: Block[] = [];
   let i = 0;
@@ -645,6 +663,7 @@ function mergeSegments(
   oursMd: string,
   theirsMd: string | null,
   include: (key: string) => boolean,
+  hook?: MergeReviewHook,
 ): StoryMergeResult {
   const ours = segment(oursMd);
   const theirs = theirsMd == null ? { lines: [], blocks: [] as Block[] } : segment(theirsMd);
@@ -664,6 +683,12 @@ function mergeSegments(
   const bolds: BoldDecision[] = [];
   let oursAlreadyBold = 0;
   const replaced = new Map<Unit, string>();
+  /** T-086: our span of each unclassified difference (null: nothing of ours to replace). */
+  const unclassifiedSpans: Array<{ d: MergeDiff; span: Unit | null }> = [];
+  const pushDiff = (d: MergeDiff, span: Unit | null) => {
+    diffs.push(d);
+    if (d.rule === "unclassified") unclassifiedSpans.push({ d, span });
+  };
 
   const compareUnit = (key: string, i: number, ou: Unit, tu: Unit) => {
     if (textsEqual(ou.text, tu.text)) {
@@ -683,10 +708,10 @@ function mergeSegments(
       return;
     }
     const dec = classify(c, key, i, ou.text, tu.text);
-    diffs.push({ story, block: key, unit: i, rule: dec.rule, winner: dec.winner, ours: ou.text, theirs: tu.text });
+    pushDiff({ story, block: key, unit: i, rule: dec.rule, winner: dec.winner, ours: ou.text, theirs: tu.text }, ou);
     if (dec.winner === "theirs" && dec.text != null) replaced.set(ou, dec.text);
     if (dec.residualUnclassified) {
-      diffs.push({ story, block: key, unit: i, rule: "unclassified", winner: "ours", ours: dec.text!, theirs: tu.text });
+      pushDiff({ story, block: key, unit: i, rule: "unclassified", winner: "ours", ours: dec.text!, theirs: tu.text }, ou);
     }
   };
 
@@ -782,17 +807,20 @@ function mergeSegments(
           }
           const oText = blockText({ key: o.key, units: g.o });
           const tText = blockText({ key: o.key, units: g.t });
-          diffs.push({
-            story,
-            block: o.key,
-            unit: at,
-            rule:
-              rule3For(c, o.key, at, tText) ??
-              (g.o.some((u) => AI_MARK.test(u.text)) ? "3:ai-text" : "unclassified"),
-            winner: "ours",
-            ours: oText,
-            theirs: tText,
-          });
+          pushDiff(
+            {
+              story,
+              block: o.key,
+              unit: at,
+              rule:
+                rule3For(c, o.key, at, tText) ??
+                (g.o.some((u) => AI_MARK.test(u.text)) ? "3:ai-text" : "unclassified"),
+              winner: "ours",
+              ours: oText,
+              theirs: tText,
+            },
+            g.o.length ? { text: oText, start: g.o[0]!.start, end: g.o[g.o.length - 1]!.end } : null,
+          );
         }
         continue;
       }
@@ -803,44 +831,67 @@ function mergeSegments(
     const rule =
       rule3For(c, o.key, -1, theirsText) ??
       (oursBody.units.some((u) => AI_MARK.test(u.text)) ? "3:ai-text" : "unclassified");
-    diffs.push({
-      story,
-      block: o.key,
-      unit: -1,
-      rule,
-      winner: "ours",
-      ours: blockText(oursBody),
-      theirs: theirsText,
-    });
+    pushDiff(
+      {
+        story,
+        block: o.key,
+        unit: -1,
+        rule,
+        winner: "ours",
+        ours: blockText(oursBody),
+        theirs: theirsText,
+      },
+      oursBody.units.length
+        ? { text: blockText(oursBody), start: oursBody.units[0]!.start, end: oursBody.units[oursBody.units.length - 1]!.end }
+        : null,
+    );
   }
   // Blocks only in theirs: listed, nothing copied
   for (const t of tb) {
     if (oursKeys.has(t.key)) continue;
     const theirsText = blockText(t);
-    diffs.push({
-      story,
-      block: t.key,
-      unit: -1,
-      rule: rule3For(c, t.key, -1, theirsText) ?? "unclassified",
-      winner: "ours",
-      ours: "",
-      theirs: theirsText,
-    });
+    pushDiff(
+      {
+        story,
+        block: t.key,
+        unit: -1,
+        rule: rule3For(c, t.key, -1, theirsText) ?? "unclassified",
+        winner: "ours",
+        ours: "",
+        theirs: theirsText,
+      },
+      null,
+    );
   }
 
   const boldBefore = countTermBolds(ob, new Map());
 
   // Apply replacements bottom-up so line indexes stay valid
-  const lines = [...ours.lines];
-  const edits = [...replaced.entries()].sort((a, b) => b[0].start - a[0].start);
-  for (const [u, text] of edits) {
-    lines.splice(u.start, u.end - u.start + 1, ...renderReplacement(u, text, ours.lines));
-  }
-  const markdown = lines.join("\n");
+  const render = (map: Map<Unit, string>) => {
+    const lines = [...ours.lines];
+    const edits = [...map.entries()].sort((a, b) => b[0].start - a[0].start);
+    for (const [u, text] of edits) {
+      lines.splice(u.start, u.end - u.start + 1, ...renderReplacement(u, text, ours.lines));
+    }
+    return lines.join("\n");
+  };
+  let markdown = render(replaced);
   const boldAfter = countTermBolds(
     segment(markdown).blocks.filter((b) => include(b.key)),
     new Map(),
   );
+  // T-086: review decisions at the end of the merge (the merge figures above stay the merge's)
+  if (hook && unclassifiedSpans.length) {
+    const reviewed = new Map(replaced);
+    let changed = false;
+    for (const { d, span } of unclassifiedSpans) {
+      const text = hook.decide({ story, part, block: d.block, unit: d.unit, ours: d.ours, theirs: d.theirs });
+      if (text == null || !span) continue;
+      reviewed.set(span, text);
+      changed = true;
+    }
+    if (changed) markdown = render(reviewed);
+  }
   return {
     story,
     part,
@@ -858,8 +909,9 @@ export function mergeBahtrakuStory(
   oursMd: string,
   theirsMd: string,
   storyNum: number,
+  hook?: MergeReviewHook,
 ): StoryMergeResult {
-  return mergeSegments(storyNum, "story", oursMd, theirsMd, (k) => k !== "cs" && !k.startsWith("cs:"));
+  return mergeSegments(storyNum, "story", oursMd, theirsMd, (k) => k !== "cs" && !k.startsWith("cs:"), hook);
 }
 
 /** Merge their community study section (inline or resolved) into ours. */
@@ -867,6 +919,7 @@ export function mergeBahtrakuCommunity(
   oursSection: string,
   theirsSection: string | null,
   storyNum: number,
+  hook?: MergeReviewHook,
 ): StoryMergeResult {
   return mergeSegments(
     storyNum,
@@ -874,6 +927,7 @@ export function mergeBahtrakuCommunity(
     oursSection,
     theirsSection,
     (k) => k === "cs" || k.startsWith("cs:"),
+    hook,
   );
 }
 

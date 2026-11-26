@@ -12,6 +12,8 @@ data/incoming-docx/**
 # Clone of https://git.door43.org/bahtraku/id_obs_tf at 1992881 (T-084 merge input; data only).
 # Whole folder: it is a git clone, so a tracked .gitkeep inside it is not possible.
 data/incoming-bahtraku/
+# Clone of https://git.door43.org/unfoldingWord/en_obs-tf at 59f74b7 (T-086 review input: English of each block; data only).
+data/incoming-en/
 data/indonesian-text/*.txt
 data/indonesian-text-sample*.txt
 # Per-story MD files are regenerated; keep bundle + report for Workers/runtime

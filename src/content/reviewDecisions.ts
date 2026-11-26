@@ -1,0 +1,648 @@
+/**
+ * T-086: `review-decisions.json` (plan-hibrido-2026-11-26) — the decisions of
+ * the hybrid review, their validation and their application.
+ *
+ * One entry per case, form or anomaly: `key`, `decision` (`ours`, `theirs`,
+ * `edit`, `human`), `text` only for `edit`, `reason`, `by` (`code`, `ai`,
+ * `abel`) and `date`. Two optional fields: `attempt` (2 for the answer to a
+ * retry) and, for anomaly edits, `excerpt`/`source` copied from the card by the
+ * importer (the code needs them to place the edit).
+ *
+ * Validation («Aplicador y validador»):
+ *  - `ours`/`theirs`: the text of that source; `theirs` keeps our line marks
+ *    and cannot empty our unit or add a block.
+ *  - `edit` on a difference: every word of the result is in ours or theirs, at
+ *    most 3 words changed from ours.
+ *  - `edit` on an anomaly: at most 2 characters per word and 3 words changed
+ *    (a missing Word sentence may be restored, nothing else); marked for a
+ *    native speaker.
+ *  - Block structure (lines and their marks) unchanged, AI comments kept.
+ * An invalid decision goes back to the AI once with the reason; invalid again,
+ * it becomes `human` with our text (by code). A run fails while an invalid
+ * decision is unresolved.
+ *
+ * Script/test-only: not imported by the Worker.
+ */
+import { z } from "zod";
+import { segment, type MergeReviewHook, type Unit } from "./bahtrakuMerge.js";
+import { formFeatures, isHeadingUnit, leadingTerm } from "./reviewClassify.js";
+import { blockTypeOf, caseKey, fingerprint, keyKind } from "./reviewKeys.js";
+
+/* ------------------------------------------------------------------ */
+/* File contract                                                       */
+/* ------------------------------------------------------------------ */
+
+const DecisionSchema = z
+  .object({
+    key: z.string().min(1),
+    decision: z.enum(["ours", "theirs", "edit", "human"]),
+    text: z.string().optional(),
+    reason: z.string(),
+    by: z.enum(["code", "ai", "abel"]),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    attempt: z.number().int().min(1).max(2).optional(),
+    excerpt: z.string().optional(),
+    source: z.string().optional(),
+  })
+  .strict()
+  .refine((d) => (d.decision === "edit") === (d.text != null), {
+    message: "`text` is given if and only if the decision is `edit`",
+  });
+
+export type ReviewDecision = z.infer<typeof DecisionSchema>;
+export type DecisionValue = ReviewDecision["decision"];
+
+const FileSchema = z.object({ note: z.string(), decisions: z.array(DecisionSchema) }).strict();
+export type DecisionsFile = z.infer<typeof FileSchema>;
+
+export const DECISIONS_NOTE =
+  "T-086 hybrid review decisions (plan-hibrido-2026-11-26). key = case|story|block|fp(ours)|fp(theirs), " +
+  "form|blockType|feature|from>to, or anomaly|story|block|rule|fp(unit)|fp(excerpt); fingerprints on text " +
+  "normalized for spaces, quotes and bold. by: code (classifier), ai or abel. Entries whose key is gone are " +
+  "obsolete and listed in review-report.json.";
+
+export function parseDecisionsFile(text: string): DecisionsFile {
+  return FileSchema.parse(JSON.parse(text));
+}
+
+/** One decision per line, sorted by key (reviewable diffs). */
+export function stringifyDecisionsFile(f: DecisionsFile): string {
+  const sorted = [...f.decisions].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const lines = sorted.map((d, i) => `  ${JSON.stringify(d)}${i < sorted.length - 1 ? "," : ""}`);
+  return `{\n "note": ${JSON.stringify(f.note)},\n "decisions": [\n${lines.join("\n")}${lines.length ? "\n" : ""} ]\n}\n`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Text helpers                                                        */
+/* ------------------------------------------------------------------ */
+
+const WORD_RE = /[\p{L}\p{N}]+/gu;
+const words = (s: string): string[] => (s.replace(/<!--[\s\S]*?-->/g, " ").toLowerCase().match(WORD_RE) ?? []) as string[];
+const comments = (s: string): string[] => (s.match(/<!--[\s\S]*?-->/g) ?? []).sort();
+
+const LINE_PREFIX = /^(\s*(?:#{1,9}\s+|>\s?)?(?:[-*+]\s+|\d+\\?\.\s+)?)/;
+
+function prefixClass(line: string): string {
+  if (!line.trim()) return "";
+  const t = line.trim();
+  const h = /^(#{1,9})\s/.exec(t);
+  if (h) return h[1]!;
+  let c = "";
+  let r = t;
+  if (/^>/.test(r)) {
+    c += ">";
+    r = r.replace(/^>\s?/, "");
+  }
+  if (/^[-*+]\s/.test(r)) c += "-";
+  else if (/^\d+\\?\.\s/.test(r)) c += "1.";
+  return c || "p";
+}
+
+/** Lines and their block marks (heading, quote, list); blank lines count. */
+export function structureSignature(text: string): string {
+  return text.replace(/\r/g, "").replace(/\s+$/, "").split("\n").map(prefixClass).join("|");
+}
+
+/** Their text with our line marks (same number of lines, blank lines aligned), or null. */
+export function transplantTheirs(ours: string, theirs: string): string | null {
+  const o = ours.replace(/\r/g, "").replace(/\s+$/, "").split("\n");
+  const t = theirs.replace(/\r/g, "").replace(/\s+$/, "").split("\n");
+  if (o.length !== t.length) return null;
+  const out: string[] = [];
+  for (let i = 0; i < o.length; i++) {
+    const ob = !o[i]!.trim();
+    const tb = !t[i]!.trim();
+    if (ob !== tb) return null;
+    if (ob) {
+      out.push("");
+      continue;
+    }
+    const op = LINE_PREFIX.exec(o[i]!)![1]!;
+    const tp = LINE_PREFIX.exec(t[i]!)![1]!;
+    if (prefixClass(o[i]!) === "p" && prefixClass(t[i]!) !== "p") return null;
+    out.push(op + t[i]!.slice(tp.length).replace(/\s+$/, ""));
+  }
+  return out.join("\n");
+}
+
+/** Word-level edit distance. */
+export function wordsChanged(a: string[], b: string[]): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+function charDistance(a: string, b: string): number {
+  return wordsChanged([...a], [...b]);
+}
+
+/** Anomaly edit cost: substitutions within 2 characters, insert/delete only words of ≤ 2 characters. */
+function anomalyEditCost(a: string[], b: string[]): number {
+  const INF = 1e9;
+  let prev = [0];
+  for (let j = 1; j <= b.length; j++) prev[j] = prev[j - 1]! + (b[j - 1]!.length <= 2 ? 1 : INF);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [prev[0]! + (a[i - 1]!.length <= 2 ? 1 : INF)];
+    for (let j = 1; j <= b.length; j++) {
+      const sub = a[i - 1] === b[j - 1] ? 0 : charDistance(a[i - 1]!, b[j - 1]!) <= 2 ? 1 : INF;
+      cur[j] = Math.min(
+        prev[j - 1]! + sub,
+        prev[j]! + (a[i - 1]!.length <= 2 ? 1 : INF),
+        cur[j - 1]! + (b[j - 1]!.length <= 2 ? 1 : INF),
+      );
+    }
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+/* ------------------------------------------------------------------ */
+/* Validation                                                          */
+/* ------------------------------------------------------------------ */
+
+export type Validation = { ok: true; text: string | null; native?: true } | { ok: false; reason: string };
+
+export interface CaseTarget {
+  key: string;
+  ours: string;
+  theirs: string;
+}
+
+export interface AnomalyTarget {
+  key: string;
+  rule: string;
+  unitText: string;
+  excerpt: string;
+  source?: string;
+}
+
+function sameStructure(ours: string, text: string): string | null {
+  if (structureSignature(ours) !== structureSignature(text)) {
+    return `structure changes (lines/marks «${structureSignature(ours)}» → «${structureSignature(text)}»)`;
+  }
+  if (comments(ours).join("\n") !== comments(text).join("\n")) return "an AI comment (<!-- … -->) is lost or changed";
+  return null;
+}
+
+export function validateCase(d: ReviewDecision, t: CaseTarget): Validation {
+  if (d.decision !== "edit" && d.text != null) return { ok: false, reason: "`text` only with `edit`" };
+  if (d.decision === "ours" || d.decision === "human") return { ok: true, text: null };
+  if (d.decision === "theirs") {
+    if (!words(t.ours).length) return { ok: false, reason: "ours is empty here: taking theirs would add a block (structure)" };
+    if (!words(t.theirs).length) return { ok: false, reason: "theirs is empty: it would remove our text (structure)" };
+    const text = transplantTheirs(t.ours, t.theirs);
+    if (text == null) return { ok: false, reason: "theirs has another line structure than ours" };
+    const s = sameStructure(t.ours, text);
+    if (s) return { ok: false, reason: s };
+    return { ok: true, text };
+  }
+  const text = d.text!.replace(/\r/g, "");
+  const s = sameStructure(t.ours, text);
+  if (s) return { ok: false, reason: s };
+  const vocab = new Set([...words(t.ours), ...words(t.theirs)]);
+  const foreign = [...new Set(words(text).filter((w) => !vocab.has(w)))];
+  if (foreign.length) return { ok: false, reason: `word(s) in neither version: «${foreign.join("», «")}»` };
+  const n = wordsChanged(words(t.ours), words(text));
+  if (n > 3) return { ok: false, reason: `${n} words changed from ours (max 3)` };
+  return { ok: true, text };
+}
+
+export function validateAnomaly(d: ReviewDecision, t: AnomalyTarget): Validation {
+  if (d.decision !== "edit" && d.text != null) return { ok: false, reason: "`text` only with `edit`" };
+  if (d.decision === "ours" || d.decision === "human") return { ok: true, text: null };
+  if (d.decision === "theirs") return { ok: false, reason: "an anomaly has no «theirs»: use edit, ours or human" };
+  if (!t.unitText.includes(t.excerpt)) return { ok: false, reason: "the excerpt is no longer in the unit" };
+  const text = t.unitText.split(t.excerpt).join(d.text!.replace(/\r/g, ""));
+  const s = sameStructure(t.unitText, text);
+  if (s) return { ok: false, reason: s };
+  const a = words(t.unitText);
+  const b = words(text);
+  if (t.rule === "word-sentence-missing") {
+    const src = words(t.source ?? "");
+    if (!src.length) return { ok: false, reason: "no Word sentence to restore" };
+    if (b.length !== a.length + src.length) return { ok: false, reason: "only the missing Word sentence may be added" };
+    for (let i = 0; i <= a.length; i++) {
+      if (
+        a.slice(0, i).join(" ") === b.slice(0, i).join(" ") &&
+        b.slice(i, i + src.length).join(" ") === src.join(" ") &&
+        a.slice(i).join(" ") === b.slice(i + src.length).join(" ")
+      ) {
+        return { ok: true, text, native: true };
+      }
+    }
+    return { ok: false, reason: "the added words are not exactly the missing Word sentence" };
+  }
+  const cost = anomalyEditCost(a, b);
+  if (cost > 3) return { ok: false, reason: "more than 3 words changed, or a word changed by more than 2 characters" };
+  return { ok: true, text, native: true };
+}
+
+export function validateForm(d: ReviewDecision): Validation {
+  if (d.decision === "edit") return { ok: false, reason: "a form is decided ours, theirs or human (no edit)" };
+  return { ok: true, text: null };
+}
+
+/* ------------------------------------------------------------------ */
+/* Forms applied by code                                               */
+/* ------------------------------------------------------------------ */
+
+const MARK: Record<string, string> = { period: ".", question: "?", exclaim: "!", colon: ":", none: "" };
+
+function setFinal(text: string, to: string): string | null {
+  if (!(to in MARK)) return null;
+  const m = /^([\s\S]*?)([.?!:]?)((?:[*_"'”’»]|\s)*)$/u.exec(text);
+  if (!m) return null;
+  return m[1] + MARK[to] + m[3];
+}
+
+function setTermClose(text: string, to: string): string | null {
+  const t = leadingTerm(text);
+  if (!t) return null;
+  const inner = t.inner.replace(/\.\s*$/, "");
+  const after = t.after.replace(/^\./, "");
+  let head: string;
+  if (to === "none") head = `**${inner}**`;
+  else if (to === "inside-period") head = `**${inner}.**`;
+  else if (to === "outside-period") head = `**${inner}**.`;
+  else return null;
+  const at = text.indexOf(t.raw);
+  return text.slice(0, at) + head + after + text.slice(at + t.raw.length + t.after.length);
+}
+
+function setTermCase(text: string, to: string): string | null {
+  const t = leadingTerm(text);
+  if (!t) return null;
+  const at = text.indexOf(t.raw) + 2;
+  const m = /\p{L}/u.exec(text.slice(at));
+  if (!m) return null;
+  const i = at + m.index;
+  const c = to === "upper" ? text[i]!.toUpperCase() : to === "lower" ? text[i]!.toLowerCase() : null;
+  return c == null ? null : text.slice(0, i) + c + text.slice(i + 1);
+}
+
+function boldRepeat(text: string): string | null {
+  const t = leadingTerm(text);
+  if (!t) return null;
+  const tw = words(t.inner);
+  if (!tw.length) return null;
+  const start = text.indexOf(t.raw) + t.raw.length;
+  const q = /\b(?:Bagaimana|How|What)\b/i.exec(text.slice(start));
+  if (!q) return null;
+  const from = start + q.index;
+  const esc = tw.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const re = new RegExp(`(?<![\\p{L}\\p{N}*])${esc.join("[^\\p{L}\\p{N}*]+")}(?![\\p{L}\\p{N}])`, "iu");
+  const m = re.exec(text.slice(from));
+  if (!m) return null;
+  const i = from + m.index;
+  return `${text.slice(0, i)}**${m[0]}**${text.slice(i + m[0].length)}`;
+}
+
+function setQuotes(text: string, to: string): string | null {
+  if (to === "straight") return text.replace(/[“”]/g, '"');
+  if (to === "curly") {
+    let open = true;
+    return text.replace(/"/g, () => {
+      const q = open ? "“" : "”";
+      open = !open;
+      return q;
+    });
+  }
+  return null;
+}
+
+/**
+ * Their bold layout on our text (same words: a form-only difference). Our
+ * marks and spacing stay; only the `**` move to the word boundaries where
+ * theirs has them. Null when the words do not match.
+ */
+export function transplantBold(ours: string, theirs: string): string | null {
+  const plain = ours.replace(/\*\*/g, "");
+  const oRuns = [...plain.matchAll(WORD_RE)].map((m) => ({ start: m.index!, end: m.index! + m[0].length, w: m[0].toLowerCase() }));
+  const tRuns = [...theirs.matchAll(WORD_RE)].map((m) => ({ start: m.index!, end: m.index! + m[0].length, w: m[0].toLowerCase() }));
+  if (oRuns.length !== tRuns.length || oRuns.some((r, i) => r.w !== tRuns[i]!.w)) return null;
+  const markers = [...theirs.matchAll(/\*\*/g)].map((m) => m.index!);
+  if (markers.length % 2) return null;
+  const inserts: number[] = [];
+  markers.forEach((at, i) => {
+    const before = tRuns.filter((r) => r.end <= at).length;
+    if (i % 2 === 0) {
+      // Opening: before the next word
+      inserts.push(before < oRuns.length ? oRuns[before]!.start : plain.length);
+    } else {
+      // Closing: after the previous word, and after the marks theirs closes over
+      const prev = oRuns[before - 1];
+      let pos = prev ? prev.end : 0;
+      const closedOver = before ? theirs.slice(tRuns[before - 1]!.end, at) : "";
+      if (/[.?!,;:…]/.test(closedOver)) {
+        while (pos < plain.length && /[.?!,;:…]/.test(plain[pos]!)) pos++;
+      }
+      inserts.push(pos);
+    }
+  });
+  let out = plain;
+  for (const p of [...inserts].sort((a, b) => b - a)) out = `${out.slice(0, p)}**${out.slice(p)}`;
+  return out;
+}
+
+/**
+ * A form decided `theirs` applied to our text: only that feature changes, only
+ * in the form's block type, and only when ours has the form's «from» value.
+ * Null when it does not apply or cannot be applied safely. `repeat-bold` takes
+ * the bold layout of theirs (given) or, without it, bolds the repetition.
+ */
+export function applyForm(
+  formKey: string,
+  blockType: string,
+  text: string,
+  isHeading = false,
+  theirs?: string,
+): string | null {
+  const [, bt, feature, pair] = formKey.split("|");
+  if (bt !== blockType || !feature || !pair) return null;
+  const [from, to] = pair.split(">") as [string, string];
+  if (formFeatures(blockType, text, isHeading)[feature] !== from) return null;
+  let out: string | null = null;
+  if (feature === "repeat-bold" && to === "bold") out = theirs != null ? transplantBold(text, theirs) : from === "plain" ? boldRepeat(text) : null;
+  else if (feature === "final-punct") out = setFinal(text, to);
+  else if (feature === "term-close") out = setTermClose(text, to);
+  else if (feature === "term-case") out = setTermCase(text, to);
+  else if (feature === "quotes") out = setQuotes(text, to);
+  if (out == null || out === text) return null;
+  if (words(out).join(" ") !== words(text).join(" ") || structureSignature(out) !== structureSignature(text)) return null;
+  if (formFeatures(blockType, out, isHeading)[feature] !== to) return null;
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Resolution (validate the file against the current targets)          */
+/* ------------------------------------------------------------------ */
+
+export interface Targets {
+  cases: Map<string, CaseTarget>;
+  forms: Set<string>;
+  anomalies: Map<string, AnomalyTarget>;
+}
+
+export interface Problem {
+  key: string;
+  reason: string;
+  attempt: number;
+}
+
+export interface Resolution {
+  /** The file after resolution (twice-invalid answers turned `human` by code). */
+  decisions: ReviewDecision[];
+  obsolete: ReviewDecision[];
+  /** Invalid, first attempt: back to the AI; the run fails. */
+  unresolved: Problem[];
+  /** Invalid twice: now `human` with our text. */
+  humanAfterRetry: Problem[];
+}
+
+export function validateDecision(d: ReviewDecision, targets: Targets): Validation | null {
+  const kind = keyKind(d.key);
+  if (kind === "case") {
+    const t = targets.cases.get(d.key);
+    return t ? validateCase(d, t) : null;
+  }
+  if (kind === "form") return targets.forms.has(d.key) ? validateForm(d) : null;
+  if (kind === "anomaly") {
+    const t = targets.anomalies.get(d.key);
+    return t ? validateAnomaly(d, { ...t, excerpt: d.excerpt ?? t.excerpt, source: d.source ?? t.source }) : null;
+  }
+  return { ok: false, reason: "unknown key kind" };
+}
+
+export function resolveDecisions(decisions: ReviewDecision[], targets: Targets, date: string): Resolution {
+  const out: ReviewDecision[] = [];
+  const res: Resolution = { decisions: out, obsolete: [], unresolved: [], humanAfterRetry: [] };
+  for (const d of decisions) {
+    const v = validateDecision(d, targets);
+    if (v == null) {
+      res.obsolete.push(d);
+      out.push(d);
+      continue;
+    }
+    if (v.ok || d.by === "code") {
+      out.push(d);
+      continue;
+    }
+    const attempt = d.attempt ?? 1;
+    if (attempt >= 2) {
+      res.humanAfterRetry.push({ key: d.key, reason: v.reason, attempt });
+      out.push({
+        key: d.key,
+        decision: "human",
+        reason: `Rejected twice (${v.reason}); ours kept. Last answer by ${d.by}: ${d.decision}${d.text != null ? ` «${d.text}»` : ""}.`,
+        by: "code",
+        date,
+      });
+      continue;
+    }
+    res.unresolved.push({ key: d.key, reason: v.reason, attempt });
+    out.push(d);
+  }
+  return res;
+}
+
+/* ------------------------------------------------------------------ */
+/* Answers import                                                      */
+/* ------------------------------------------------------------------ */
+
+const AnswersSchema = z
+  .object({
+    answers: z.array(
+      z
+        .object({
+          key: z.string().min(1),
+          decision: z.enum(["ours", "theirs", "edit", "human"]),
+          text: z.string().optional(),
+          reason: z.string().min(1),
+        })
+        .strict()
+        .refine((a) => (a.decision === "edit") === (a.text != null), {
+          message: "`text` is given if and only if the decision is `edit`",
+        }),
+    ),
+  })
+  .strict();
+
+export interface ImportResult {
+  decisions: ReviewDecision[];
+  rejected: Array<{ key: string; reason: string }>;
+}
+
+/**
+ * Answers (response-schema.json) → decisions. Throws on JSON that does not
+ * follow the schema; answers to keys no current card has are rejected. Valid
+ * JSON with an invalid content is stored (it is validated, and sent back once).
+ */
+export function importAnswers(
+  answers: unknown,
+  targets: Targets,
+  existing: ReviewDecision[],
+  by: "ai" | "abel",
+  date: string,
+): ImportResult {
+  const parsed = AnswersSchema.parse(answers);
+  const byKey = new Map(existing.map((d) => [d.key, d]));
+  const rejected: ImportResult["rejected"] = [];
+  for (const a of parsed.answers) {
+    const kind = keyKind(a.key);
+    const known =
+      (kind === "case" && targets.cases.has(a.key)) ||
+      (kind === "form" && targets.forms.has(a.key)) ||
+      (kind === "anomaly" && targets.anomalies.has(a.key));
+    if (!known) {
+      rejected.push({ key: a.key, reason: "no current card has this key" });
+      continue;
+    }
+    const prev = byKey.get(a.key);
+    const prevInvalid = prev && prev.by !== "code" && (() => {
+      const v = validateDecision(prev, targets);
+      return v != null && !v.ok;
+    })();
+    const d: ReviewDecision = { key: a.key, decision: a.decision, reason: a.reason, by, date };
+    if (a.text != null) d.text = a.text;
+    if (prevInvalid) d.attempt = 2;
+    if (kind === "anomaly" && a.decision === "edit") {
+      const t = targets.anomalies.get(a.key)!;
+      d.excerpt = t.excerpt;
+      if (t.source) d.source = t.source;
+    }
+    byKey.set(a.key, d);
+  }
+  return {
+    decisions: [...byKey.values()].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0)),
+    rejected,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Application (convert:id:docx)                                       */
+/* ------------------------------------------------------------------ */
+
+export interface ReviewApplier {
+  mergeHook(): MergeReviewHook;
+  /** Decisions that did not validate here (not applied: ours kept). */
+  problems(): Problem[];
+  /** Forms decided `theirs` that could not be applied to a case (ours kept). */
+  skippedForms(): Array<{ key: string; caseKey: string }>;
+  applied(): string[];
+}
+
+/**
+ * Applies AI/Abel decisions: case decisions by key first, then forms decided
+ * `theirs` in their block type. Code decisions (`ours`) change nothing.
+ */
+export function createReviewApplier(decisions: ReviewDecision[]): ReviewApplier {
+  const byKey = new Map(decisions.filter((d) => d.by !== "code" || d.decision !== "ours").map((d) => [d.key, d]));
+  const forms = decisions.filter((d) => d.key.startsWith("form|") && d.decision === "theirs" && d.by !== "code");
+  const problems: Problem[] = [];
+  const skipped: Array<{ key: string; caseKey: string }> = [];
+  const applied: string[] = [];
+  return {
+    mergeHook: () => ({
+      decide(x) {
+        const key = caseKey(x.story, x.block, x.ours, x.theirs);
+        const d = byKey.get(key);
+        if (d) {
+          const v = validateCase(d, { key, ours: x.ours, theirs: x.theirs });
+          if (!v.ok) {
+            if ((d.attempt ?? 1) < 2) problems.push({ key, reason: v.reason, attempt: d.attempt ?? 1 });
+            return null;
+          }
+          if (v.text != null) applied.push(key);
+          return v.text;
+        }
+        let text = x.ours;
+        const bt = blockTypeOf(x.block);
+        for (const f of forms) {
+          if (!f.key.startsWith(`form|${bt}|`)) continue;
+          const [, , feature, pair] = f.key.split("|");
+          const [from, to] = pair!.split(">");
+          const fo = formFeatures(bt, x.ours, isHeadingUnit(x.block, x.unit))[feature!];
+          const ft = formFeatures(bt, x.theirs, isHeadingUnit(x.block, x.unit))[feature!];
+          if (fo !== from || ft !== to) continue;
+          const next = applyForm(f.key, bt, text, isHeadingUnit(x.block, x.unit), x.theirs);
+          if (next == null) {
+            skipped.push({ key: f.key, caseKey: key });
+            continue;
+          }
+          text = next;
+          applied.push(`${f.key} @ ${key}`);
+        }
+        return text === x.ours ? null : text;
+      },
+    }),
+    problems: () => problems,
+    skippedForms: () => skipped,
+    applied: () => applied,
+  };
+}
+
+function partBlocks(part: "story" | "community" | "shared", md: string) {
+  const blocks = segment(md).blocks;
+  if (part === "community") return blocks.filter((b) => b.key === "cs" || b.key.startsWith("cs:"));
+  if (part === "story") return blocks.filter((b) => b.key !== "cs" && !b.key.startsWith("cs:"));
+  return blocks;
+}
+
+/**
+ * Anomaly edits (AI/Abel, `edit`) of one part, applied to its final markdown.
+ * The key names the unit by fingerprint; the excerpt inside it is replaced.
+ */
+export function applyAnomalyEdits(
+  input: { story: number; part: "story" | "community" | "shared"; markdown: string; name?: string },
+  decisions: ReviewDecision[],
+): { markdown: string; applied: string[]; problems: Problem[]; notFound: string[] } {
+  const prefix = `anomaly|${input.story}|`;
+  const mine = decisions.filter((d) => d.key.startsWith(prefix) && d.decision === "edit" && d.by !== "code");
+  const result = { markdown: input.markdown, applied: [] as string[], problems: [] as Problem[], notFound: [] as string[] };
+  if (!mine.length) return result;
+  const { lines, blocks } = segment(input.markdown);
+  const inPart = partBlocks(input.part, input.markdown);
+  const replacements = new Map<Unit, string>();
+  for (const d of mine) {
+    const [, , blockKey, rule, unitFp] = d.key.split("|");
+    const bk = input.part === "shared" ? blockKey!.replace(/^shared:[^#]*#/, "") : blockKey!;
+    if (input.part === "shared" && !blockKey!.startsWith(`shared:${input.name}#`)) continue;
+    const block = inPart.find((b) => b.key === bk);
+    if (!block) continue;
+    const unit = block.units.find((u) => fingerprint(u.text) === unitFp);
+    if (!unit) {
+      result.notFound.push(d.key);
+      continue;
+    }
+    const current = replacements.get(unit) ?? unit.text;
+    const v = validateAnomaly(d, { key: d.key, rule: rule!, unitText: current, excerpt: d.excerpt ?? "", source: d.source });
+    if (!v.ok) {
+      if ((d.attempt ?? 1) < 2) result.problems.push({ key: d.key, reason: v.reason, attempt: d.attempt ?? 1 });
+      continue;
+    }
+    replacements.set(unit, v.text!);
+    result.applied.push(d.key);
+  }
+  if (!replacements.size) return result;
+  void blocks;
+  const out = [...lines];
+  for (const [u, text] of [...replacements.entries()].sort((a, b) => b[0].start - a[0].start)) {
+    const span = out.slice(u.start, u.end + 1);
+    let newLines: string[];
+    if (u.headingPrefix) newLines = [`${u.headingPrefix}${text.trim()}${u.trailing ?? ""}`];
+    else {
+      const tl = text.split("\n");
+      // Keep our hard breaks (`  `) line by line
+      newLines = tl.map((l, i) => (/ {2}$/.test(span[i] ?? "") && !/ {2}$/.test(l) ? `${l}  ` : l));
+    }
+    out.splice(u.start, u.end - u.start + 1, ...newLines);
+  }
+  result.markdown = out.join("\n");
+  return result;
+}
