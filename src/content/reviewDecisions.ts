@@ -777,3 +777,21 @@ export function appliedAnomalyEditKeys(
   }
   return out.sort();
 }
+
+/**
+ * A group's list after a rerun of review:id: once Abel approved it and convert
+ * applied it, the fixed units are no longer detected, so they would drop out
+ * and the next conversion would undo them. Keep the previous items that are
+ * applied in the output (previous order), add the new ones, drop the gone ones.
+ */
+export function keepAppliedGroupItems<T extends GroupItem>(previous: T[], current: T[], appliedKeys: Set<string>): T[] {
+  const now = new Map(current.map((c) => [c.key, c]));
+  const out: T[] = [];
+  for (const p of previous) {
+    if (now.has(p.key)) {
+      out.push(now.get(p.key)!);
+      now.delete(p.key);
+    } else if (appliedKeys.has(p.key)) out.push(p);
+  }
+  return [...out, ...now.values()];
+}

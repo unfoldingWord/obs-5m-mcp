@@ -336,3 +336,14 @@ describe("T-086 correction 1, item 11: short keys and identical cases", () => {
     expect(r.decisions.map((d) => d.key).sort()).toEqual([k1, k2].sort());
   });
 });
+
+describe("approved group stays stable after it is applied", () => {
+  it("keeps the items already applied in the output, adds new ones, drops the gone ones", async () => {
+    const { keepAppliedGroupItems } = await import("../../src/content/reviewDecisions.js");
+    const it1 = { key: "anomaly|1|t|r|aaa|bbb", excerpt: "x", text: "**x**" };
+    const it2 = { key: "anomaly|2|t|r|ccc|ddd", excerpt: "y", text: "**y**" };
+    const it3 = { key: "anomaly|3|t|r|eee|fff", excerpt: "z", text: "**z**" };
+    // it1 applied (no longer detected), it2 gone (neither detected nor applied), it3 new
+    expect(keepAppliedGroupItems([it1, it2], [it3], new Set([it1.key]))).toEqual([it1, it3]);
+  });
+});

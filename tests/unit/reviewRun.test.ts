@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { extractDocxParagraphTexts } from "../../src/content/docxToObsTfMd.js";
 import { buildCorpus, detectAnomalies, outputWordsOf, type Anomaly } from "../../src/content/reviewAnomalies.js";
 import { classifyDiff } from "../../src/content/reviewClassify.js";
-import { parseDecisionsFile } from "../../src/content/reviewDecisions.js";
+import { groupEditDecisions, parseDecisionsFile, type GroupItem, type ReviewDecision } from "../../src/content/reviewDecisions.js";
 import { englishConventions, loadEnglishClone, storySources } from "../../src/content/reviewSources.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -60,7 +60,7 @@ describe.skipIf(!haveEn)("classifier on the T-084 merge report", () => {
 });
 
 describe.skipIf(!haveEn || !haveDocx)("detector on the calibration stories (12, 33, 37)", () => {
-  it("finds the errors the calibration marked detectable", { timeout: 120_000 }, () => {
+  it("finds the errors the calibration marked detectable, or they are fixed by an approved decision", { timeout: 120_000 }, () => {
     const { bundle, sources } = load();
     const en = loadEnglishClone(EN);
     const corpus = buildCorpus(
@@ -70,14 +70,42 @@ describe.skipIf(!haveEn || !haveDocx)("detector on the calibration stories (12, 
     const shared = ["movement_2_drafting.md", "movement_3_checking.md", "movement_4.md", "movement_5.md", "conclusion.md"].map(
       (f) => bundle.transclusions[f] as string,
     );
+    // Approved anomaly edits (AI/Abel edits and approved groups) already in the output. A calibration error they
+    // fixed is handled if the detector still finds it in the text with those edits undone.
+    const decisions: ReviewDecision[] = parseDecisionsFile(readFileSync(path.join(OUT, "review-decisions.json"), "utf8")).decisions;
+    const groupsFile = path.join(OUT, "review-groups.json");
+    const groups = existsSync(groupsFile)
+      ? (Object.fromEntries(
+          Object.entries(JSON.parse(readFileSync(groupsFile, "utf8")) as Record<string, unknown>).filter(([k]) => k.startsWith("group:")),
+        ) as Record<string, GroupItem[]>)
+      : {};
+    const approved = [
+      ...groupEditDecisions(decisions, groups),
+      ...decisions.filter((d) => d.key.startsWith("anomaly|") && d.decision === "edit" && d.by !== "code"),
+    ].filter((d) => d.text != null && d.excerpt != null);
+    const undo = (story: number, md: string) =>
+      approved
+        .filter((d) => d.key.startsWith(`anomaly|${story}|`))
+        .reduce((t, d) => t.split(d.text!).join(d.excerpt!), md);
     const found: Anomaly[] = [];
+    const foundUndone: Anomaly[] = [];
     for (const n of [12, 33, 37]) {
       const s = sources.get(n)!;
       const wordParagraphs = extractDocxParagraphTexts(new Uint8Array(readFileSync(path.join(DOCX, `OBS ${n} (Indonesia).docx`))));
       const outputWords = outputWordsOf([s.story, s.community ?? "", ...shared]);
-      found.push(...detectAnomalies({ story: n, part: "story", markdown: s.story, english: s.enStory }, { corpus, wordParagraphs, outputWords }));
-      found.push(...detectAnomalies({ story: n, part: "community", markdown: s.community!, english: s.enCommunity }, { corpus, wordParagraphs, outputWords }));
+      const ctx = { corpus, wordParagraphs, outputWords };
+      found.push(...detectAnomalies({ story: n, part: "story", markdown: s.story, english: s.enStory }, ctx));
+      found.push(...detectAnomalies({ story: n, part: "community", markdown: s.community!, english: s.enCommunity }, ctx));
+      foundUndone.push(...detectAnomalies({ story: n, part: "story", markdown: undo(n, s.story), english: s.enStory }, ctx));
+      foundUndone.push(...detectAnomalies({ story: n, part: "community", markdown: undo(n, s.community!), english: s.enCommunity }, ctx));
     }
+    // Fixed by an approved decision: found before the edit, the key is approved and its text is in the output
+    const fixedByDecision = foundUndone.filter((a) => {
+      const d = approved.find((x) => x.key === a.key);
+      const s = sources.get(a.story)!;
+      return Boolean(d) && `${s.story}\n${s.community ?? ""}`.includes(d!.text!);
+    });
+    const handled = () => [...found, ...fixedByDecision];
     found.push(
       ...detectAnomalies(
         { story: 0, part: "shared", name: "movement_3_checking.md", markdown: bundle.transclusions["movement_3_checking.md"], english: en.tx.get("movement_3_checking.md")! },
@@ -85,7 +113,7 @@ describe.skipIf(!haveEn || !haveDocx)("detector on the calibration stories (12, 
       ),
     );
     const has = (story: number, rule: string, test: (a: Anomaly) => boolean = () => true) =>
-      found.some((a) => a.story === story && a.rule === rule && test(a));
+      handled().some((a) => a.story === story && a.rule === rule && test(a));
     const txt = (s: string) => (a: Anomaly) => `${a.excerpt} ${a.unitText} ${a.source ?? ""}`.includes(s);
     const expected: Array<[string, boolean]> = [
       ["12 E2 straight quote", has(12, "quotes-unbalanced", (a) => a.block === "frame:12-05")],
@@ -122,7 +150,7 @@ describe.skipIf(!haveEn || !haveDocx)("detector on the calibration stories (12, 
       ["37 E10 cut", has(37, "trans-term-cut", (a) => a.block === "trans:37-10")],
       ["37 E11 mati.**", has(37, "trans-term-close-minority", txt("mati.**"))],
       ["37 E12 kafan.**", has(37, "trans-term-close-minority", txt("kafan.**"))],
-      ["37 E13 repetition without bold", found.filter((a) => a.story === 37 && a.rule === "trans-repeat-not-bold").length >= 20],
+      ["37 E13 repetition without bold", handled().filter((a) => a.story === 37 && a.rule === "trans-repeat-not-bold").length >= 20],
       ["37 E14 sahabatNya", has(37, "nya-without-hyphen")],
       ["37 E15 ”beberapa", has(37, "quotes-unbalanced", (a) => a.block === "frame:37-02")],
       ["37 E16 disini", has(37, "nonstandard-spelling", txt("disini"))],

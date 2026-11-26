@@ -35,6 +35,7 @@ import {
   appliedAnomalyEditKeys,
   DECISIONS_NOTE,
   groupEditDecisions,
+  keepAppliedGroupItems,
   importAnswers,
   parseDecisionsFile,
   resolveDecisions,
@@ -125,7 +126,28 @@ function main() {
   const diffs = deferBoldForms(classified, anomalies);
   // Correction 1, item 10: safe repetitions without bold → a group only Abel can switch on
   const { safe, rest } = splitRepeatBoldSafe(anomalies);
-  const groupItems = safe.map((a) => ({ key: a.key, story: a.story, part: a.part, block: a.block, excerpt: a.excerpt, text: a.text }));
+  const safeNow = safe.map((a) => ({ key: a.key, story: a.story, part: a.part, block: a.block, excerpt: a.excerpt, text: a.text }));
+  // Items already applied by convert (approved group) are no longer detected: keep them, or the next convert drops them
+  type Item = (typeof safeNow)[number];
+  const previousItems: Item[] = existsSync(GROUPS_PATH)
+    ? ((JSON.parse(readFileSync(GROUPS_PATH, "utf8")) as Record<string, Item[]>)[SAFE_GROUP] ?? [])
+    : [];
+  const asEdits = previousItems.map((it) => ({
+    key: it.key,
+    decision: "edit" as const,
+    text: it.text,
+    excerpt: it.excerpt,
+    reason: SAFE_GROUP,
+    by: "abel" as const,
+    date: TODAY,
+  }));
+  const appliedGroup = new Set<string>();
+  for (let n = 1; n <= 50; n++) {
+    const s = sources.get(n)!;
+    for (const k of appliedAnomalyEditKeys({ story: n, part: "story", markdown: s.story }, asEdits)) appliedGroup.add(k);
+    if (s.community) for (const k of appliedAnomalyEditKeys({ story: n, part: "community", markdown: s.community }, asEdits)) appliedGroup.add(k);
+  }
+  const groupItems = keepAppliedGroupItems(previousItems, safeNow, appliedGroup);
   writeFileSync(
     GROUPS_PATH,
     stringifyCompact({
@@ -221,7 +243,7 @@ function main() {
     `${t.differences} differences: ${Object.entries(t.byRule).map(([k, v]) => `${k} ${v}`).join(", ")}\n` +
       `code decisions ${t.decidedByCode}; AI cases ${t.aiCases}; forms ${t.forms} (${t.formCases} cases); anomalies ${t.anomalies}\n` +
       `pending: ${t.pending.cases} cases, ${t.pending.forms} forms, ${t.pending.anomalies} anomalies; cards ${t.cardsChars} chars\n` +
-      `in cards: ${extended.totals.anomaliesInCards} anomalies; repeat-bold safe (group, off until Abel) ${groupItems.length}; ` +
+      `in cards: ${extended.totals.anomaliesInCards} anomalies; repeat-bold safe ${groupItems.length} (${SAFE_GROUP}: ${approved ? "ON, approved by Abel" : "off until Abel approves"}); ` +
       `consistency list ${extended.totals.consistencyForAbel}; deferred to anomaly ${extended.totals.deferredToAnomaly}\n` +
       `obsolete ${t.obsolete}; unresolved ${t.unresolved}; human after retry ${t.humanAfterRetry}`,
   );
