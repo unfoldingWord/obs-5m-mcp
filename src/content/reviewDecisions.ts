@@ -375,6 +375,12 @@ export function applyForm(
   else if (feature === "quotes") out = setQuotes(text, to);
   if (out == null || out === text) return null;
   if (words(out).join(" ") !== words(text).join(" ") || structureSignature(out) !== structureSignature(text)) return null;
+  // Our bolds are never taken away (T-084 rule 1): as many `**`, and every paragraph that opened with a bold term still does
+  const opens = (t: string) => t.split(/\n\s*\n/).map((p) => /^\s*(?:>\s*)?(?:[-*+]\s+|\d+\\?\.\s+)?\*\*/.test(p));
+  const before = opens(text);
+  const after = opens(out);
+  if (before.some((b, i) => b && !after[i])) return null;
+  if ((out.match(/\*\*/g) ?? []).length < (text.match(/\*\*/g) ?? []).length) return null;
   if (formFeatures(blockType, out, isHeading)[feature] !== to) return null;
   return out;
 }

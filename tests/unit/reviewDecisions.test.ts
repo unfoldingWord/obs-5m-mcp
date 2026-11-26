@@ -182,6 +182,11 @@ describe("forms applied by code, only in their block type", () => {
       "**Allah tidak akan melihat dosa itu lagi** karena Allah mengetahui. Bagaimana Anda menjelaskan bahwa **Allah tidak akan melihat dosa itu lagi** berarti?",
     );
   });
+  it("never takes away one of our bolds (09-08: theirs fused two items and lost the second term's bold)", () => {
+    const ours = "**Sudah besar** Musa dewasa. Bagaimana Anda mengungkapkan sudah besar yang berarti?\n\n**Teman sebangsanya** Musa juga. Bagaimana Anda mengungkapkan teman sebangsanya yang berarti?";
+    const theirs = "**Sudah besar**. Musa dewasa. Bagaimana Anda mengungkapkan **sudah besar** yang berarti? Teman sebangsanya. Musa juga. Bagaimana Anda mengungkapkan teman sebangsanya yang berarti?";
+    expect(applyForm("form|trans|repeat-bold|plain>bold", "trans", ours, false, theirs)).toBeNull();
+  });
   it("adds the final mark", () => {
     expect(applyForm("form|obs|final-punct|none>period", "obs", "Siapa datang?  \nMaria datang")).toBe("Siapa datang?  \nMaria datang.");
   });
