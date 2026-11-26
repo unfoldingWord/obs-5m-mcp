@@ -6,6 +6,13 @@
  *   npm run convert:id:docx -- --story=2
  *   npm run convert:id:docx -- --offline
  *   npm run convert:id:docx -- --no-unzip
+ *   npm run convert:id:docx -- --offline --dry-run --merge-report=<file>
+ *
+ * Merge (T-084): each converted story and its Community Study are merged with
+ * the Indonesian team's repo cloned at data/incoming-bahtraku/ (commit
+ * BAHTRAKU_COMMIT; content is data only). Rules: src/content/bahtrakuMerge.ts.
+ * Report: data/obs-tf-md/id/bahtraku-merge-report.json.
+ * `--dry-run` writes nothing except the merge report given by `--merge-report`.
  */
 
 import {
@@ -15,9 +22,18 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
+import {
+  buildMergeReport,
+  extractTheirCommunityStudy,
+  mergeBahtrakuCommunity,
+  mergeBahtrakuStory,
+  stringifyMergeReport,
+  type StoryMergeResult,
+} from "../src/content/bahtrakuMerge.js";
 import {
   convertDocxToObsTfMd,
   extractDocxParagraphTexts,
@@ -87,6 +103,12 @@ const FIXTURE_STORY1 = path.join(
   "obs_story_1.md",
 );
 
+const BAHTRAKU_DIR = path.join(ROOT, "data", "incoming-bahtraku");
+const BAHTRAKU_REPO = "https://git.door43.org/bahtraku/id_obs_tf";
+/** The commit T-084 merges from (24 Nov, «add obs story 11-50»). */
+const BAHTRAKU_COMMIT = "1992881978d90e3a408fadbbf5322cfd162149da";
+const MERGE_REPORT_PATH = path.join(OUT_DIR, "bahtraku-merge-report.json");
+
 const DOCX_BASENAME = /^OBS (\d+) \(Indonesia\)\.docx$/i;
 const SHARED_TX = new Set([
   "movement_2_drafting.md",
@@ -96,6 +118,58 @@ const SHARED_TX = new Set([
   "conclusion.md",
 ]);
 const SHARED_TX_OVERRIDE_THRESHOLD = 0.99;
+
+const DRY_RUN = process.argv.includes("--dry-run");
+
+/** All output goes through these so `--dry-run` writes nothing. */
+async function writeOut(file: string, content: string | Uint8Array): Promise<void> {
+  if (DRY_RUN) return;
+  await writeFile(file, content, typeof content === "string" ? "utf8" : undefined);
+}
+async function removeOut(file: string): Promise<void> {
+  if (DRY_RUN) return;
+  await unlink(file);
+}
+
+interface BahtrakuRepo {
+  stories: Map<number, string>;
+  /** basename → their `obs-devotionals-unit/*.md` */
+  unitFiles: Map<string, string>;
+}
+
+/** Read their clone as data (no code from it runs). Fails if the commit is not BAHTRAKU_COMMIT. */
+async function loadBahtraku(dir: string): Promise<BahtrakuRepo> {
+  let head = "";
+  try {
+    head = execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    throw new Error(
+      `Missing ${dir}. Clone ${BAHTRAKU_REPO} there and check out ${BAHTRAKU_COMMIT.slice(0, 7)}.`,
+    );
+  }
+  if (head !== BAHTRAKU_COMMIT) {
+    throw new Error(
+      `${dir} is at ${head.slice(0, 7)}; T-084 merges from ${BAHTRAKU_COMMIT.slice(0, 7)}. Run: git -C ${dir} checkout ${BAHTRAKU_COMMIT.slice(0, 7)}`,
+    );
+  }
+  const stories = new Map<number, string>();
+  for (const f of await readdir(dir)) {
+    const m = /^obs_story_(\d+)\.md$/.exec(f);
+    if (m) stories.set(Number(m[1]), await readFile(path.join(dir, f), "utf8"));
+  }
+  const unitFiles = new Map<string, string>();
+  const unitDir = path.join(dir, "obs-devotionals-unit");
+  try {
+    for (const f of await readdir(unitDir)) {
+      if (f.endsWith(".md")) unitFiles.set(f, await readFile(path.join(unitDir, f), "utf8"));
+    }
+  } catch {
+    /* none */
+  }
+  return { stories, unitFiles };
+}
 
 function argValue(flag: string): string | undefined {
   const hit = process.argv.find((a) => a.startsWith(`${flag}=`));
@@ -381,6 +455,13 @@ async function main() {
   const noUnzip = process.argv.includes("--no-unzip");
   const storyFilter = argValue("--story");
   const map = loadStructureMap(LANG);
+  const bahtraku = await loadBahtraku(BAHTRAKU_DIR);
+  const mergeByStory: Array<{ story: number; results: StoryMergeResult[] }> = [];
+  const mergeReportPath = argValue("--merge-report") ?? MERGE_REPORT_PATH;
+  if (DRY_RUN && !argValue("--merge-report")) {
+    console.error("--dry-run needs --merge-report=<file> (nothing else is written)");
+    process.exit(1);
+  }
 
   await mkdir(IN_DIR, { recursive: true });
   if (!noUnzip) {
@@ -617,17 +698,34 @@ async function main() {
       ].join("\n"),
     });
 
-    await writeFile(
-      path.join(OUT_DIR, `obs_story_${storyNum}.md`),
-      storyMarkdown,
-      "utf8",
-    );
+    // T-084 merge (after the Word-coverage input above: coverage checks the
+    // conversion; the merge may then take their text in the listed cases).
+    const theirStory = bahtraku.stories.get(storyNum);
+    if (theirStory == null) {
+      throw new Error(`No obs_story_${storyNum}.md in ${BAHTRAKU_DIR}`);
+    }
+    const storyMerge = mergeBahtrakuStory(storyMarkdown, theirStory, storyNum);
+    storyMarkdown = storyMerge.markdown;
+    const mergeResults: StoryMergeResult[] = [storyMerge];
+    const ourStudy = communityByStory.get(storyNum);
+    if (ourStudy) {
+      const csMerge = mergeBahtrakuCommunity(
+        ourStudy,
+        extractTheirCommunityStudy(theirStory, bahtraku.unitFiles),
+        storyNum,
+      );
+      communityByStory.set(storyNum, csMerge.markdown);
+      mergeResults.push(csMerge);
+    }
+    mergeByStory.push({ story: storyNum, results: mergeResults });
+
+    await writeOut(path.join(OUT_DIR, `obs_story_${storyNum}.md`), storyMarkdown);
     for (const [file, content] of Object.entries(transclusions)) {
       if (SHARED_TX.has(file)) {
         (sharedTxCandidates[file] ??= []).push({ storyNum, content });
         continue;
       }
-      await writeFile(path.join(TRANS_DIR, file), content, "utf8");
+      await writeOut(path.join(TRANS_DIR, file), content);
       bundle.transclusions[file] = content;
     }
     bundle.stories[String(storyNum)] = storyMarkdown;
@@ -801,7 +899,7 @@ async function main() {
   const divergentTx: Array<Record<string, unknown>> = [];
   for (const [file, variants] of Object.entries(sharedTxCandidates)) {
     const best = pickBestSharedVariant(variants.map((v) => v.content));
-    await writeFile(path.join(TRANS_DIR, file), best, "utf8");
+    await writeOut(path.join(TRANS_DIR, file), best);
     bundle.transclusions[file] = best;
     const base = file.replace(/\.md$/i, "");
     console.log(
@@ -811,7 +909,7 @@ async function main() {
       const sim = diceSimilarity(content, best);
       if (sim >= SHARED_TX_OVERRIDE_THRESHOLD) continue;
       const variantName = `${base}_story_${storyNum}.md`;
-      await writeFile(path.join(TRANS_DIR, variantName), content, "utf8");
+      await writeOut(path.join(TRANS_DIR, variantName), content);
       bundle.transclusions[variantName] = content;
       divergentTx.push({
         story: storyNum,
@@ -854,7 +952,7 @@ async function main() {
       headerIntroLine: header.introLine,
       sections,
     });
-    await writeFile(path.join(TRANS_DIR, fileName), content, "utf8");
+    await writeOut(path.join(TRANS_DIR, fileName), content);
     bundle.transclusions[fileName] = content;
     devotionalsWritten.push(fileName);
     const unitDevs = unitFileDeviations(content);
@@ -884,11 +982,11 @@ async function main() {
       if (keepDevotionals.has(f)) continue;
       if (/^obs-devotionals-unit-\d+\.md$/i.test(f)) {
         // Stale unit file from a prior run with different set
-        await unlink(path.join(TRANS_DIR, f));
+        await removeOut(path.join(TRANS_DIR, f));
         continue;
       }
       if (f.startsWith("community_study_")) {
-        await unlink(path.join(TRANS_DIR, f));
+        await removeOut(path.join(TRANS_DIR, f));
         continue;
       }
       if (
@@ -896,7 +994,7 @@ async function main() {
           f,
         )
       ) {
-        await unlink(path.join(TRANS_DIR, f));
+        await removeOut(path.join(TRANS_DIR, f));
       }
     }
   } catch {
@@ -971,11 +1069,11 @@ async function main() {
     ].sort((a, b) => Number(a.story ?? 0) - Number(b.story ?? 0));
   }
 
-  await writeFile(BUNDLE_PATH, JSON.stringify(bundle) + "\n", "utf8");
+  await writeOut(BUNDLE_PATH, JSON.stringify(bundle) + "\n");
   console.log(`Wrote ${BUNDLE_PATH}`);
-  await writeFile(REPORT_PATH, JSON.stringify(report, null, 2) + "\n", "utf8");
+  await writeOut(REPORT_PATH, JSON.stringify(report, null, 2) + "\n");
   console.log(`Wrote ${REPORT_PATH}`);
-  await writeFile(
+  await writeOut(
     COMPARE_PATH,
     JSON.stringify(
       {
@@ -987,10 +1085,23 @@ async function main() {
       },
       null,
       2,
-    ) + "\n",
-    "utf8",
-  );
+    ) + "\n");
   console.log(`Wrote ${COMPARE_PATH}`);
+
+  // Merge report: whole runs only (a --story run would drop the other 49).
+  if (storyFilter) {
+    console.warn(`--story run: ${path.basename(mergeReportPath)} not rewritten`);
+  } else {
+    const mergeReport = buildMergeReport({
+      source: { repo: BAHTRAKU_REPO, commit: BAHTRAKU_COMMIT },
+      stories: mergeByStory,
+    });
+    await writeFile(mergeReportPath, stringifyMergeReport(mergeReport), "utf8");
+    console.log(
+      `Wrote ${mergeReportPath} (${mergeReport.totals.differences} differences, ` +
+        `${mergeReport.unclassified.length} unclassified: ours kept)`,
+    );
+  }
 
   if (mergedQualityFlags.length) {
     console.warn(
