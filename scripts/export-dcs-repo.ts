@@ -18,10 +18,8 @@
  * written. Without --base the manifest is built with the same fields
  * (identifier 'obs-tf', as on Door43 since 31 Oct).
  *
- * Then create an empty Door43 repo and push this folder:
- *   cd exports/id_obs_tf
- *   git init && git add . && git commit -m "Initial id_obs_tf"
- *   # add Door43 remote and push (see README in the export)
+ * The Door43 repo already exists (unfoldingWord/id_obs-tf): copy the tree over
+ * a clone of it on a new branch. Pushing and publishing need Abel's OK.
  */
 
 import { execSync } from "node:child_process";
@@ -46,6 +44,8 @@ const LANG_META: Record<
     languageTitle: string;
     direction: "ltr" | "rtl";
     repoName: string;
+    /** The repo on Door43 this export is applied over. */
+    door43Repo: string;
     title: string;
     description: string;
     relation: string[];
@@ -55,6 +55,7 @@ const LANG_META: Record<
     languageTitle: "Indonesian",
     direction: "ltr",
     repoName: "id_obs_tf",
+    door43Repo: "unfoldingWord/id_obs-tf",
     title: "Cerita Alkitab Terbuka + Formasi Teologis (Five Movements)",
     description:
       "Open Bible Stories + Theological Formation (Five Movements) in Indonesian. " +
@@ -196,70 +197,54 @@ function normalizeStoryMarkdown(md: string, storyNum: number): string {
   return outFm + body.replace(/^\n+/, "");
 }
 
+/** "1–50", or "1–16, 20" for gaps. */
+function storyRanges(nums: number[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < nums.length; i++) {
+    let j = i;
+    while (j + 1 < nums.length && nums[j + 1] === nums[j]! + 1) j++;
+    out.push(i === j ? `${nums[i]}` : `${nums[i]}–${nums[j]}`);
+    i = j;
+  }
+  return out.join(", ");
+}
+
+/**
+ * README for unfoldingWord/id_obs-tf (the repo already exists on Door43, so no
+ * instructions to create one). Based on the README on its master (1b7954b):
+ * keeps the bahtraku and images notes, drops the PDF story notes that no
+ * longer apply (14 now has the checking section; 16 has all observation frames).
+ */
 function buildExportReadme(options: {
   language: string;
   repoName: string;
   storyNums: number[];
-  outDir: string;
 }): string {
   const meta = LANG_META[options.language]!;
-  return `# ${options.repoName}
+  const all = options.storyNums.length === 50;
+  return `# ${meta.door43Repo.split("/")[1]}
 
 ${meta.title}
 
-Resource Container (rc0.2) for **OBS Theological Formation**, language \`${options.language}\`.
+Indonesian **OBS Theological Formation** — Open Bible Stories with the five-fold Equipping Journey movements. Resource Container (rc0.2) for language \`${options.language}\`.
 
-Generated from the Indonesian Five Movements Word documents by [obs-5m-mcp](https://github.com/unfoldingWord/obs-5m-mcp) (\`npm run export:dcs\`), with text improvements merged from [bahtraku/id_obs_tf](https://git.door43.org/bahtraku/id_obs_tf) (commit \`1992881\`).
+Converted from the Indonesian Five Movements Word documents into \`en_obs-tf\`-compatible markdown by [obs-5m-mcp](https://github.com/unfoldingWord/obs-5m-mcp), with text improvements merged from [bahtraku/id_obs_tf](https://git.door43.org/bahtraku/id_obs_tf) (commit \`1992881\`). Stories 1–16 were first published here from the Indonesian PDFs; the Word conversion replaces them.
 
 ## Contents
 
 - \`manifest.yaml\` — Door43 / RC metadata (\`subject: OBS Theological Formation\`)
-- \`obs_story_N.md\` — stories ${options.storyNums.join(", ")}
-- \`transclusions/\` — shared movement/conclusion templates + \`obs-devotionals-unit-N.md\` (EN-style; per-story \`*_story_N.md\` variants are not exported)
-- \`LICENSE.md\` — CC BY-SA 4.0 notice
+- \`obs_story_N.md\` — stories ${storyRanges(options.storyNums)}${all ? " (all 50)" : ` (${options.storyNums.length} of 50)`}
+- \`transclusions/\` — shared movement and conclusion templates, and the Community Study units (\`obs-devotionals-unit-N.md\`)
+- \`LICENSE.md\` — CC BY-SA 4.0
 
-Structural headings follow English \`en_obs-tf\` so tools can parse movements the same way; body text is Indonesian.
-
-## Upload to Door43
-
-1. Create an empty repository on Door43, e.g. \`unfoldingWord/${options.repoName}\` (or your org).
-2. From this folder:
-
-\`\`\`bash
-git init
-git add .
-git commit -m "Initial ${options.repoName} from Indonesian OBS-TF Word documents"
-git branch -M master
-git remote add origin https://git.door43.org/<org>/${options.repoName}.git
-git push -u origin master
-\`\`\`
-
-3. In Door43, create a release / publish so the catalog can index it with:
-   - subject: \`OBS Theological Formation\`
-   - topic: \`tc-ready\` (when approved)
-   - stage: \`prod\`
-
-4. Verify:
-
-\`\`\`bash
-curl -s "https://git.door43.org/api/v1/catalog/search?topic=tc-ready&stage=prod&subject=OBS%20Theological%20Formation&lang=${options.language}"
-\`\`\`
-
-## Source
-
-- English structure reference: \`unfoldingWord/en_obs-tf\`
-- Indonesian Word source: Drive folder «71.22 5mOBS Indonesian» (all 50 stories)
-- Text improvements: [bahtraku/id_obs_tf](https://git.door43.org/bahtraku/id_obs_tf) at commit \`1992881\` (rules and per-story report: \`data/obs-tf-md/id/bahtraku-merge-report.json\` in obs-5m-mcp)
-- Local export path: \`${options.outDir}\`
+Structural headings follow English \`en_obs-tf\`; body text is Indonesian. Checking level is \`1\` (converted draft).
 
 ## Notes
 
-- Checking level is set to \`1\` (converted draft). Raise after human review.
-- Lines marked \`<!-- Diterjemahkan oleh AI … -->\` (unit headers, story 47 theological questions) were translated by AI and need review by a native speaker.
-- All 50 stories are included when \`data/obs-tf-md/id/\` has been converted from the Word pack.
-- Community Study matches English \`en_obs-tf\`: \`![[obs-devotionals-unit-N#Studi Komunitas: …]]\` with content in \`transclusions/obs-devotionals-unit-N.md\`.
-- Shared movements/conclusion match English \`en_obs-tf\`: \`![[movement_2_drafting]]\`, \`![[movement_3_checking]]\`, \`![[movement_4]]\`, \`![[movement_5]]\`, \`![[conclusion]]\`.
-- Per-story divergent movement/conclusion wording is kept as local \`*_story_N.md\` for review and is **not** published in this export.
+- Text from bahtraku/id_obs_tf was merged under fixed rules: our structure and text are the base; theirs was taken only in a reviewed list of places (translation questions of stories 11 and 12, typo fixes, some headings). The per-story merge report is \`data/obs-tf-md/id/bahtraku-merge-report.json\` in obs-5m-mcp. Coordinate with the bahtraku/id_obs_tf team before publishing a catalog entry for the same language.
+- Images: stories link \`![[imageN.jpeg]]\` as in \`en_obs-tf\`, but this repo does not include the image files. Publishing a full story pack still needs the OBS images (for example from \`en_obs-tf\` or the \`images/\` folder of bahtraku/id_obs_tf).
+- Lines marked \`<!-- Diterjemahkan oleh AI … -->\` (unit headers, theological questions of story 47) were translated by AI and need review by a native speaker.
+- Known source gaps (same as or close to English): story 14 has no journal questions and story 33 has no Personal Reflection, as in \`en_obs-tf\`; stories 48–50 keep observation questions and answers together, as in the Word documents.
 `;
 }
 
@@ -414,7 +399,6 @@ async function main() {
       language,
       repoName,
       storyNums,
-      outDir: path.relative(ROOT, outDir).replace(/\\/g, "/"),
     }),
     "utf8",
   );
@@ -448,7 +432,7 @@ async function main() {
 
   console.log(`Exported Door43 tree → ${outDir}`);
   console.log(`  stories: ${storyNums.length} (${storyNums[0]}–${storyNums[storyNums.length - 1]})`);
-  console.log(`  next: cd ${path.relative(ROOT, outDir)} && git init && … (see README.md)`);
+  console.log(`  next: copy over a clone of ${meta.door43Repo} on a new branch (no push without OK)`);
 }
 
 main().catch((err) => {
