@@ -326,6 +326,7 @@
   {"key":"case|9|cs:4|483362a884b3|8ae688ef0850","decision":"ours","reason":"2:form","by":"code","date":"2026-11-26"},
   {"key":"case|9|disc:2|9517eecc12ba|3afdeecbf2cb","decision":"ours","reason":"3:hyphen-reduplication","by":"code","date":"2026-11-26"},
   {"key":"case|9|m2|8e05eedf5524|2d258c82afdb","decision":"ours","reason":"2:form","by":"code","date":"2026-11-26"},
-  {"key":"case|9|trans:09-06|eec9da4b58d2|78e3fa354a80","decision":"ours","reason":"2:form","by":"code","date":"2026-11-26"}
+  {"key":"case|9|trans:09-06|eec9da4b58d2|78e3fa354a80","decision":"ours","reason":"2:form","by":"code","date":"2026-11-26"},
+  {"key":"group:repeat-bold-safe","decision":"theirs","reason":"Abel aprobó en la sesión del 26 nov poner en negrita, como el inglés, la repetición del término en las 598 preguntas de traducción seguras (muestra de 40: 40 seguras)","by":"abel","date":"2026-11-26"}
  ]
 }
