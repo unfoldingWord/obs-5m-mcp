@@ -449,3 +449,99 @@ describe("extractTheirCommunityStudy", () => {
     );
   });
 });
+
+describe("correction 1 (T-084 review 1)", () => {
+  it("aligns line by line when only blank lines vs hard breaks differ, and still adds the bold", () => {
+    const oursMd = ours(13, {
+      obs: [["13-01", ["Apa?", "Jawab."]]],
+      trans: [["13-02", ["Roti tak beragi Roti ini dibuat tanpa ragi.", "Kata lain Penjelasan lain."]]],
+    });
+    // Theirs: Q and A as separate paragraphs; the two term lines in one paragraph
+    const theirMd = theirs(13, {
+      trans: [["13-02", ["**Roti tak beragi**. Roti ini dibuat tanpa ragi.\n**Kata lain**. Penjelasan lain."]]],
+    }).replace("Apa?\nJawab.", "Apa?\n\nJawab.");
+    const r = mergeBahtrakuStory(oursMd, theirMd, 13);
+    expect(r.diffs).toEqual([]);
+    expect(r.markdown).toContain("**Roti tak beragi.** Roti ini dibuat tanpa ragi.");
+    expect(r.markdown).toContain("**Kata lain.** Penjelasan lain.");
+    expect(r.boldAfter).toBe(2);
+  });
+
+  it("pairs runs of paragraphs with the same text: bold of a one-to-one pair added, a split item listed", () => {
+    const r = mergeBahtrakuStory(
+      ours(13, { trans: [["13-03", ["Satu Teks satu.", "Dua Teks dua. Tiga Teks tiga."]]] }),
+      theirs(13, { trans: [["13-03", ["**Satu**. Teks satu.", "Dua Teks dua.", "Tiga Teks tiga."]]] }),
+      13,
+    );
+    expect(r.markdown).toContain("**Satu.** Teks satu.\n\nDua Teks dua. Tiga Teks tiga.");
+    expect(r.boldAfter).toBe(1);
+    expect(r.diffs).toHaveLength(1);
+    expect(r.diffs[0]).toMatchObject({ block: "trans:13-03", unit: 2, rule: "unclassified", winner: "ours" });
+    expect(r.diffs[0]!.theirs).toBe("Dua Teks dua.\n\nTiga Teks tiga.");
+  });
+
+  it("after a difference that cannot be paired, pairs the next same-text paragraphs again", () => {
+    const r = mergeBahtrakuStory(
+      ours(13, { trans: [["13-04", ["Satu A. Dua B.", "Tiga Teks tiga."]]] }),
+      theirs(13, { trans: [["13-04", ["**Satu**. A.", "**Dua**. B lain.", "**Tiga**. Teks tiga."]]] }),
+      13,
+    );
+    expect(r.markdown).toContain("**Tiga.** Teks tiga.");
+    expect(r.diffs).toHaveLength(1);
+    expect(r.diffs[0]).toMatchObject({ block: "trans:13-04", unit: 1, rule: "unclassified", ours: "Satu A. Dua B." });
+  });
+
+  it("keeps items that are really fused on one line unclassified", () => {
+    const r = mergeBahtrakuStory(
+      ours(13, { theo: ["Satu?", "Dua?", "Tiga?", "Empat?"] }),
+      theirs(13, { theo: ["Satu?", "Dua?", "Tiga? 4. Empat?"] }),
+      13,
+    );
+    expect(r.diffs).toHaveLength(1);
+    expect(r.diffs[0]).toMatchObject({ block: "theo", unit: 4, rule: "unclassified", winner: "ours" });
+    expect(r.diffs[0]!.ours).toBe("3. Tiga?\n\n4. Empat?");
+  });
+
+  it("reads their frame ids at level 3 and their ## creedal/summary headings (story 7)", () => {
+    const oursMd = ours(7, { trans: [["07-01", ["**Di rumah.** Tempat tinggal."]]] })
+      .replace("### Pokok Pikiran Utama\nPokok pikiran.\n", "### Pokok Pikiran Utama\nPokok pikiran.\n\n### Ayat Pengakuan Iman\nAyat.\n");
+    const theirMd = theirs(7, { trans: [["07-01", ["**Di rumah**. Tempat tinggal."]]] })
+      .replace("### Pokok Pikiran Utama\n\nPokok pikiran.\n", "### Pokok Pikiran Utama\n\nPokok pikiran.\n\n## Ayat Pengakuan Iman\n\nAyat.\n")
+      .replace("### Rangkuman Metanarasi", "## Rangkuman Metanarasi")
+      .replace("#### 07-01\n\n**Di rumah**", "### 07-01\n\n**Di rumah**");
+    const r = mergeBahtrakuStory(oursMd, theirMd, 7);
+    expect(r.diffs).toEqual([]);
+  });
+
+  it("takes their whole translation block in 12-08, 12-10, 12-13 and 12-14 only", () => {
+    const o = [["12-13", ["**sangat bersukacita** Orang Israel bersukacita.", "Allah membebaskan mereka. Bagaimana?", "Memuji Allah Orang Israel memuji."]]] as Array<[string, string[]]>;
+    const t = [["12-13", ["**Sangat bersukacita**. Orang Israel bersukacita.", "**Membebaskan**. Allah membebaskan mereka. Bagaimana?", "**Memuji Allah**. Orang Israel memuji.", "**Baru**. Satu lagi."]]] as Array<[string, string[]]>;
+    const r = mergeBahtrakuStory(ours(12, { trans: o }), theirs(12, { trans: t }), 12);
+    expect(r.markdown).toContain("#### 12-13  \n**Sangat bersukacita.** Orang Israel bersukacita.\n\n**Membebaskan.** Allah membebaskan mereka. Bagaimana?\n\n**Memuji Allah.** Orang Israel memuji.\n\n**Baru.** Satu lagi.");
+    expect(r.diffs.map((d) => [d.block, d.rule, d.winner])).toEqual([["trans:12-13", "2:translation-12-blocks", "theirs"]]);
+    const r5 = mergeBahtrakuStory(
+      ours(12, { trans: [["12-05", o[0]![1]]] }),
+      theirs(12, { trans: [["12-05", t[0]![1]]] }),
+      12,
+    );
+    expect(r5.diffs[0]).toMatchObject({ block: "trans:12-05", rule: "unclassified", winner: "ours" });
+  });
+
+  it("drops the \\| escape when comparing", () => {
+    expect("a \\| b").toHaveLength(6);
+    expect(textsEqual("a | b", "a \\| b")).toBe(true);
+  });
+
+  it("fixes «Mengambara» → «Mengembara» in story 14 (subtitle and heading) only", () => {
+    const fix = (md: string, word: string) =>
+      md.replace("subtitle: Uji", `subtitle: ${word} di Padang Gurun`)
+        .replace("Cerita Alkitab Terbuka: Uji", `Cerita Alkitab Terbuka: ${word} di Padang Gurun`);
+    const r = mergeBahtrakuStory(fix(ours(14, {}), "Mengambara"), fix(theirs(14, {}), "Mengembara"), 14);
+    expect(r.markdown).toContain("subtitle: Mengembara di Padang Gurun");
+    expect(r.markdown).toContain("### Cerita Alkitab Terbuka: Mengembara di Padang Gurun");
+    expect(r.markdown).not.toContain("Mengambara");
+    expect(r.diffs.map((d) => d.rule)).toEqual(["2:mengembara-14", "2:mengembara-14"]);
+    const r15 = mergeBahtrakuStory(fix(ours(15, {}), "Mengambara"), fix(theirs(15, {}), "Mengembara"), 15);
+    expect(r15.markdown).toContain("Mengambara");
+  });
+});

@@ -92,7 +92,7 @@ function normalizeLine(line: string): string {
   t = t.replace(/\*\*/g, "");
   // Italic wrappers (`*…*`, `_…_`) and markdown escapes
   t = t.replace(/(^|\s)[*_]+(?=\S)/g, "$1").replace(/(\S)[*_]+(?=\s|$)/g, "$1");
-  t = t.replace(/\\([.\-*_#()[\]])/g, "$1");
+  t = t.replace(/\\([.\-*_#()[\]|])/g, "$1");
   return t;
 }
 
@@ -171,10 +171,11 @@ interface Block {
 
 const ROLE_HEADINGS: Array<{ re: RegExp; key: string; ctx: string }> = [
   { re: /^##\s+Pengantar\b/i, key: "intro", ctx: "intro" },
-  { re: /^###\s+Pokok\s+Pikiran\s+Utama\b/i, key: "keyIdea", ctx: "intro" },
-  { re: /^###\s+Ayat\s+Pengakuan\s+Iman\b/i, key: "creedal", ctx: "intro" },
-  { re: /^###\s+(?:Rangkuman|Ringkasan)\s+Metanarasi\b/i, key: "summary", ctx: "intro" },
-  { re: /^###\s+(?:Cerita|Kisah)\s+Alkitab(?:\s+Terbuka)?\s*:/i, key: "storyTitle", ctx: "story" },
+  // `##` or `###`: theirs uses `##` for some intro headings (story 7)
+  { re: /^#{2,3}\s+Pokok\s+Pikiran\s+Utama\b/i, key: "keyIdea", ctx: "intro" },
+  { re: /^#{2,3}\s+Ayat\s+Pengakuan\s+Iman\b/i, key: "creedal", ctx: "intro" },
+  { re: /^#{2,3}\s+(?:Rangkuman|Ringkasan)\s+Metanarasi\b/i, key: "summary", ctx: "intro" },
+  { re: /^#{2,3}\s+(?:Cerita|Kisah)\s+Alkitab(?:\s+Terbuka)?\s*:/i, key: "storyTitle", ctx: "story" },
   { re: /^##\s+Studi\s+Komunitas\b/i, key: "cs", ctx: "cs" },
   { re: /^##\s+(?:Penafsiran|Interpretasi)\s+Alkitab/i, key: "m1", ctx: "m1" },
   { re: /^###\s+Pertanyaan.*(?:Observasi|Pengamatan)/i, key: "obs", ctx: "obs" },
@@ -264,7 +265,8 @@ function segment(md: string): { lines: string[]; blocks: Block[] } {
         continue;
       }
       const frame = /^(\d{2}-\d{2})$/.exec(text.trim());
-      if (frame && level >= 4) {
+      // Frame ids at level 4–9; theirs also uses `###` in translation (story 7)
+      if (frame && level >= 3) {
         const id = frame[1]!;
         const prefix =
           ctx === "story" ? "frame" : ctx === "obs" ? "obs" : ctx === "trans" ? "trans" : ctx;
@@ -417,6 +419,13 @@ function classify(c: Ctx, block: string, unit: number, ours: string, theirs: str
       ? { rule: "2:diskursus", winner: "theirs", text: fixed }
       : { rule: "2:diskursus", winner: "theirs", text: fixed, residualUnclassified: true };
   }
+  // Review 1, item 6: typo in story 14 (subtitle and story heading)
+  if (s === 14 && /Mengambara/.test(ours) && /Mengembara/.test(theirs)) {
+    const fixed = ours.split("Mengambara").join("Mengembara");
+    return textsEqual(fixed, theirs)
+      ? { rule: "2:mengembara-14", winner: "theirs", text: fixed }
+      : { rule: "2:mengembara-14", winner: "theirs", text: fixed, residualUnclassified: true };
+  }
   return { rule: "unclassified", winner: "ours" };
 }
 
@@ -486,7 +495,104 @@ function renderReplacement(u: Unit, text: string, oursLines: string[]): string[]
   if (hardBreaks && theirLines.length > 1) {
     return theirLines.map((l, i) => (i < theirLines.length - 1 ? `${l}  ` : l));
   }
+  // A single line of ours keeps its hard break (`  `) when it had one
+  if (ourSpan.length === 1 && theirLines.length === 1 && / {2}$/.test(ourSpan[0]!)) {
+    return [`${theirLines[0]}  `];
+  }
   return theirLines;
+}
+
+/** Translation frames of story 12 where their whole block is taken (review 1, item 4). */
+const TRANSLATION_BLOCKS_12 = new Set(["trans:12-08", "trans:12-10", "trans:12-13", "trans:12-14"]);
+
+/** Every non-empty line of the units as its own unit (headings stay as they are). */
+function toLineUnits(units: Unit[], src: string[]): Unit[] {
+  const out: Unit[] = [];
+  for (const u of units) {
+    if (u.headingPrefix) {
+      out.push(u);
+      continue;
+    }
+    for (let k = u.start; k <= u.end; k++) {
+      const l = (src[k] ?? "").replace(/\s+$/, "");
+      if (l.trim()) out.push({ text: l, start: k, end: k });
+    }
+  }
+  return out;
+}
+
+/**
+ * Pair runs of units whose joined compare text is equal (ours split by hard
+ * breaks, theirs by blank lines, or the other way round). Null as soon as the
+ * texts diverge: then nothing is paired.
+ */
+function alignByText(
+  o: Unit[],
+  t: Unit[],
+): Array<{ o: Unit[]; t: Unit[]; sameText: boolean }> {
+  const groups: Array<{ o: Unit[]; t: Unit[]; sameText: boolean }> = [];
+  let i = 0;
+  let j = 0;
+  const n = (u: Unit) => normalizeForCompare(u.text);
+  /** Next pair (k, l) after a divergence where one unit of each side is the same text. */
+  const resync = (i0: number, j0: number): [number, number] | null => {
+    const max = o.length - i0 + t.length - j0;
+    for (let d = 1; d <= max; d++) {
+      for (let k = 0; k <= d; k++) {
+        const l = d - k;
+        if (i0 + k >= o.length || j0 + l >= t.length) continue;
+        if (textsEqual(o[i0 + k]!.text, t[j0 + l]!.text)) return [i0 + k, j0 + l];
+      }
+    }
+    return null;
+  };
+  while (i < o.length && j < t.length) {
+    const i0 = i;
+    const j0 = j;
+    let so = n(o[i]!);
+    let st = n(t[j]!);
+    i++;
+    j++;
+    let same = true;
+    while (so !== st) {
+      if (st.startsWith(so) && i < o.length) {
+        so = `${so} ${n(o[i]!)}`;
+        i++;
+      } else if (so.startsWith(st) && j < t.length) {
+        st = `${st} ${n(t[j]!)}`;
+        j++;
+      } else if (i - i0 === 1 && j - j0 === 1 && textsEqual(o[i0]!.text, t[j0]!.text)) {
+        break; // same unit text up to the term's closing `.`/`:`
+      } else {
+        same = false;
+        break;
+      }
+    }
+    if (same) {
+      groups.push({ o: o.slice(i0, i), t: t.slice(j0, j), sameText: true });
+      continue;
+    }
+    // Diverged: everything up to the next same-text pair is one difference
+    const at = resync(i0, j0);
+    const [ri, rj] = at ?? [o.length, t.length];
+    groups.push({ o: o.slice(i0, ri), t: t.slice(j0, rj), sameText: false });
+    i = ri;
+    j = rj;
+  }
+  if (i < o.length || j < t.length) {
+    groups.push({ o: o.slice(i), t: t.slice(j), sameText: false });
+  }
+  return groups;
+}
+
+/** `key: value` line inside the leading `---` front matter. */
+function frontMatterLine(lines: string[], key: string): { line: number; value: string } | null {
+  if (lines[0]?.trim() !== "---") return null;
+  for (let i = 1; i < lines.length && lines[i]!.trim() !== "---"; i++) {
+    const m = new RegExp(`^${key}:\\s*(.*)$`).exec(lines[i]!.trim());
+    if (m) return { line: i, value: m[1]!.trim() };
+  }
+  return null;
 }
 
 function mergeSegments(
@@ -540,22 +646,115 @@ function mergeSegments(
     }
   };
 
+  // Front matter subtitle: only the listed rule-2 word (story 14)
+  if (part === "story" && theirsMd != null) {
+    const oSub = frontMatterLine(ours.lines, "subtitle");
+    const tSub = frontMatterLine(theirs.lines, "subtitle");
+    if (oSub && tSub && oSub.value !== tSub.value) {
+      const dec = classify(c, "frontMatter", 0, oSub.value, tSub.value);
+      if (dec.rule === "2:mengembara-14") {
+        diffs.push({ story, block: "frontMatter", unit: 0, rule: dec.rule, winner: "theirs", ours: oSub.value, theirs: tSub.value });
+        replaced.set({ text: oSub.value, start: oSub.line, end: oSub.line }, `subtitle: ${dec.text}`);
+        if (dec.residualUnclassified) {
+          diffs.push({ story, block: "frontMatter", unit: 0, rule: "unclassified", winner: "ours", ours: dec.text!, theirs: tSub.value });
+        }
+      }
+      // Any other front-matter difference is structure: ours, not compared
+    }
+  }
+
   for (const o of ob) {
     const t = theirsByKey.get(o.key);
+    const hasHeading = Boolean(t && o.units[0]?.headingPrefix && t.units[0]?.headingPrefix);
+    const from = hasHeading ? 1 : 0;
+    // Rule 2 (decision in review 1): their whole translation block in 12-08/10/13/14
+    if (
+      t &&
+      part === "story" &&
+      story === 12 &&
+      TRANSLATION_BLOCKS_12.has(o.key) &&
+      o.units.length > from &&
+      t.units.length > from
+    ) {
+      const oBody = o.units.slice(from);
+      const tBody = t.units.slice(from);
+      const oText = oBody.map((u) => u.text).join("\n\n");
+      const tText = tBody.map((u) => u.text).join("\n\n");
+      if (normalizeForCompare(oText) !== normalizeForCompare(tText) && !NOT_COPIED.test(tText)) {
+        if (hasHeading) compareUnit(o.key, 0, o.units[0]!, t.units[0]!);
+        const span: Unit = { text: oText, start: oBody[0]!.start, end: oBody[oBody.length - 1]!.end };
+        const theirsForm = tBody
+          .map((u) => u.text.split("\n").map((l) => toOurTermForm(l.trim())).join("\n"))
+          .join("\n\n");
+        replaced.set(span, theirsForm);
+        diffs.push({
+          story,
+          block: o.key,
+          unit: -1,
+          rule: "2:translation-12-blocks",
+          winner: "theirs",
+          ours: oText,
+          theirs: tText,
+        });
+        continue;
+      }
+    }
     if (t && t.units.length === o.units.length) {
       o.units.forEach((ou, i) => compareUnit(o.key, i, ou, t.units[i]!));
       continue;
     }
-    // Cannot align the block. Its heading (position 0 on both sides) still
-    // aligns; the rest of the block is one difference.
-    let from = 0;
-    if (t && o.units[0]?.headingPrefix && t.units[0]?.headingPrefix) {
-      compareUnit(o.key, 0, o.units[0], t.units[0]);
-      from = 1;
+    // Paragraphs do not pair up. The heading (position 0 on both sides) still
+    // aligns.
+    if (hasHeading) compareUnit(o.key, 0, o.units[0]!, t!.units[0]!);
+    if (t) {
+      // 1) Line by line: our hard breaks (`  `) and their blank lines lay out
+      //    the same lines differently. `unit` is then the line position.
+      const oLines = toLineUnits(o.units.slice(from), ours.lines);
+      const tLines = toLineUnits(t.units.slice(from), theirs.lines);
+      if (oLines.length === tLines.length) {
+        oLines.forEach((ou, i) => compareUnit(o.key, from + i, ou, tLines[i]!));
+        continue;
+      }
+      // 2) Runs of paragraphs whose joined text is equal. One-to-one pairs are
+      //    compared as usual (bolds). A run that joins or splits items is a
+      //    fused item: one difference (ours kept), not merged.
+      //    Where the texts diverge, the run up to the next pair with the same
+      //    text is one difference, and pairing goes on after it.
+      const groups = alignByText(o.units.slice(from), t.units.slice(from));
+      {
+        let nextAt = from;
+        for (const g of groups) {
+          const at = g.o.length ? o.units.indexOf(g.o[0]!) : nextAt;
+          if (g.o.length) nextAt = o.units.indexOf(g.o[g.o.length - 1]!) + 1;
+          if (g.sameText && g.o.length === 1 && g.t.length === 1) {
+            compareUnit(o.key, at, g.o[0]!, g.t[0]!);
+            continue;
+          }
+          if (g.o.length === 1 && g.t.length === 1) {
+            // One unit each with different text: classified as any unit
+            compareUnit(o.key, at, g.o[0]!, g.t[0]!);
+            continue;
+          }
+          const oText = blockText({ key: o.key, units: g.o });
+          const tText = blockText({ key: o.key, units: g.t });
+          diffs.push({
+            story,
+            block: o.key,
+            unit: at,
+            rule:
+              rule3For(c, o.key, at, tText) ??
+              (g.o.some((u) => AI_MARK.test(u.text)) ? "3:ai-text" : "unclassified"),
+            winner: "ours",
+            ours: oText,
+            theirs: tText,
+          });
+        }
+        continue;
+      }
     }
+    // Only reached when theirs has no such block
     const oursBody = { key: o.key, units: o.units.slice(from) };
-    const theirsBody = t ? { key: t.key, units: t.units.slice(from) } : null;
-    const theirsText = theirsBody ? blockText(theirsBody) : "";
+    const theirsText = "";
     const rule =
       rule3For(c, o.key, -1, theirsText) ??
       (oursBody.units.some((u) => AI_MARK.test(u.text)) ? "3:ai-text" : "unclassified");
@@ -585,7 +784,6 @@ function mergeSegments(
   }
 
   const boldBefore = countTermBolds(ob, new Map());
-  const boldAfter = countTermBolds(ob, replaced);
 
   // Apply replacements bottom-up so line indexes stay valid
   const lines = [...ours.lines];
@@ -593,10 +791,15 @@ function mergeSegments(
   for (const [u, text] of edits) {
     lines.splice(u.start, u.end - u.start + 1, ...renderReplacement(u, text, ours.lines));
   }
+  const markdown = lines.join("\n");
+  const boldAfter = countTermBolds(
+    segment(markdown).blocks.filter((b) => include(b.key)),
+    new Map(),
+  );
   return {
     story,
     part,
-    markdown: lines.join("\n"),
+    markdown,
     diffs,
     bolds,
     oursAlreadyBold,
@@ -697,6 +900,8 @@ export function extractTheirCommunityStudy(
 export const MERGE_RULES: Record<string, string> = {
   "1:bold": "Same text: ours kept; their line-start term bold added in a translation question when our line has none (output **term.** text).",
   "2:translation-11-12": "Translation questions of stories 11 and 12: theirs wins (form **term.** text).",
+  "2:translation-12-blocks": "Translation frames 12-08, 12-10, 12-13 and 12-14: their whole block (review 1, item 4).",
+  "2:mengembara-14": "Mengambara → Mengembara in story 14: subtitle and story heading (review 1, item 6).",
   "2:kebutuhan": "kebuAllah → kebutuhan (stories 6 and 19).",
   "2:diskursus": "diskurus → diskursus, case kept (stories 7 and 22–29).",
   "2:observasi-30-32": "Pengamatan → Observasi: observation heading and intro of 30–32, theirs wins.",
