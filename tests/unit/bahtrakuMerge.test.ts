@@ -545,3 +545,38 @@ describe("correction 1 (T-084 review 1)", () => {
     expect(r15.markdown).toContain("Mengambara");
   });
 });
+
+describe("correction 2 (T-084 review 2)", () => {
+  it("does not add a period after a term that ends with ? or !", () => {
+    const r = mergeBahtrakuStory(
+      ours(13, { trans: [["13-02", ["Apakah Allah berkata? Ular bertanya.", "Pergilah! Ini perintah."]]] }),
+      theirs(13, { trans: [["13-02", ["**Apakah Allah berkata?** Ular bertanya.", "**Pergilah!**. Ini perintah."]]] }),
+      13,
+    );
+    expect(r.markdown).toContain("**Apakah Allah berkata?** Ular bertanya.");
+    expect(r.markdown).toContain("**Pergilah!** Ini perintah.");
+    expect(r.markdown).not.toMatch(/[?!]\.\*\*/);
+  });
+
+  it("rule 2 in 11-12 cannot lose or duplicate lines when lines pair up only by position", () => {
+    const oursT = [["11-02", ["**Satu.** Teks satu yang panjang.", "**Dua.** Teks dua yang panjang.", "**Tiga.** Teks tiga yang panjang."]]] as Array<[string, string[]]>;
+    // Theirs: one paragraph with 3 lines, shifted: no «Satu», a new «Empat»
+    const theirT = [["11-02", ["**Dua**. Teks dua yang panjang.\n**Tiga**. Teks tiga yang panjang.\n**Empat**. Teks empat baru sekali."]]] as Array<[string, string[]]>;
+    const r = mergeBahtrakuStory(ours(11, { trans: oursT }), theirs(11, { trans: theirT }), 11);
+    const count = (s: string) => r.markdown.split(s).length - 1;
+    expect(count("Teks satu yang panjang.")).toBe(1);
+    expect(count("Teks dua yang panjang.")).toBe(1);
+    expect(count("Teks tiga yang panjang.")).toBe(1);
+    expect(count("Teks empat baru sekali.")).toBe(0);
+    expect(r.diffs.every((d) => d.winner === "ours")).toBe(true);
+  });
+
+  it("pairs lines by position only when they look alike (community study)", () => {
+    const oursCs = "## Studi Komunitas: Uji\n\n### Diskusikan (5 menit)\nPengantar diskusi.\n\n1. Pertanyaan pertama tentang doa?\n2. Pertanyaan kedua tentang iman?";
+    const theirCs = "## Studi Komunitas: Uji\n\n### Diskusikan (5 menit)\n\nPengantar diskusi.\n1. Pertanyaan kedua tentang iman?\n2. Hal lain sama sekali berbeda di sini?";
+    const r = mergeBahtrakuCommunity(oursCs, theirCs, 9);
+    expect(r.markdown).toBe(oursCs);
+    // «pertama» is not paired with «kedua»
+    expect(r.diffs.some((d) => d.ours.includes("pertama") && d.theirs.includes("kedua") && !d.ours.includes("kedua"))).toBe(false);
+  });
+});

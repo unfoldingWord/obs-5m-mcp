@@ -78,7 +78,65 @@ export interface FrameGap {
   unbolded?: GapLine[];
   /** Entries for this frame block in the merge report (any rule or unclassified). */
   mergeEntries?: number;
+  /**
+   * Translation frames with fewer lines than English: what Bahtraku shows
+   * (`fewerLinesCause`, computed with the clone; checked by a clone test).
+   */
+  lineCause?: "glued" | "missing" | "glued+missing" | "missing-also-in-theirs";
 }
+
+function lowWords(s: string): string[] {
+  return s
+    .replace(/\*\*/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/**
+ * Why our frame has fewer translation lines, seen from Bahtraku's lines of
+ * the same frame: an extra line of theirs whose first words sit inside one of
+ * our lines (not at its start) is glued there; one whose first words are
+ * nowhere in our frame is missing. When theirs has no more lines than ours,
+ * the item is missing in both.
+ */
+export function fewerLinesCause(
+  ours: string[],
+  theirs: string[],
+): "glued" | "missing" | "glued+missing" | "missing-also-in-theirs" {
+  if (theirs.length <= ours.length) return "missing-also-in-theirs";
+  const ourWords = ours.map(lowWords);
+  let glued = 0;
+  let missing = 0;
+  for (const t of theirs) {
+    const w = lowWords(t).slice(0, 6);
+    if (!w.length) continue;
+    const probe = ` ${w.join(" ")} `;
+    let atStart = false;
+    let inside = false;
+    for (const ow of ourWords) {
+      const s = ` ${ow.join(" ")} `;
+      const at = s.indexOf(probe);
+      if (at === 0) atStart = true;
+      else if (at > 0) inside = true;
+    }
+    if (atStart) continue;
+    if (inside) glued++;
+    else missing++;
+  }
+  if (glued && missing) return "glued+missing";
+  if (glued) return "glued";
+  if (missing) return "missing";
+  return "missing-also-in-theirs";
+}
+
+const LINE_CAUSE_TEXT: Record<string, string> = {
+  glued: "en nuestra salida el término que falta va pegado dentro de otra línea (Bahtraku lo tiene aparte)",
+  missing: "el término que falta no está en nuestra salida; Bahtraku sí lo tiene",
+  "glued+missing": "en nuestra salida un término va pegado a otra línea y otro no está; Bahtraku tiene los dos",
+  "missing-also-in-theirs": "Bahtraku tampoco tiene la línea que falta",
+};
 
 /** Non-empty lines per frame id inside the observation or translation section. */
 export function sectionFrameLines(
@@ -213,7 +271,12 @@ export function reasonFromFacts(r: Pick<RemainingDiff, "story" | "field" | "fram
   }
   const parts = (r.frames ?? []).map((f) => {
     const bits: string[] = [];
-    if (f.idLines < f.enLines) bits.push(`${f.idLines} líneas frente a ${f.enLines} en inglés`);
+    if (f.idLines < f.enLines) {
+      bits.push(
+        `${f.idLines} líneas frente a ${f.enLines} en inglés` +
+          (f.lineCause ? ` (${LINE_CAUSE_TEXT[f.lineCause]})` : ""),
+      );
+    }
     if (f.cause) bits.push(r.story >= 48 && f.cause === "glued" ? "preguntas y respuestas fundidas como en el Word (regla 3)" : causeText(f.cause));
     const byCause = new Map<string, number>();
     for (const u of f.unbolded ?? []) byCause.set(u.cause, (byCause.get(u.cause) ?? 0) + 1);

@@ -6,6 +6,7 @@ import { textsEqual } from "../../src/content/bahtrakuMerge.js";
 import { parseObsTfStoryMarkdown } from "../../src/content/obsTfParser.js";
 import {
   PARSER_FIGURE_FIELDS,
+  fewerLinesCause,
   observationFrameFacts,
   parserFigures,
   reasonFromFacts,
@@ -116,6 +117,11 @@ describe("Indonesian parser figures vs the T-084 baseline", () => {
           continue;
         }
         for (const f of r.frames ?? []) {
+          if (r.field === "translationTerms" && f.idLines < f.enLines) {
+            const ol = sectionFrameLines(md, "translation").get(f.frame) ?? [];
+            const tl = sectionFrameLines(theirs(r.story), "translation").get(f.frame) ?? [];
+            expect(f.lineCause, `${r.story} ${f.frame} lineCause`).toBe(fewerLinesCause(ol, tl));
+          }
           if (f.cause === "source-count") {
             const tl = sectionFrameLines(theirs(r.story), "observation").get(f.frame) ?? [];
             expect(tl.length, `${r.story} ${f.frame}`).toBe(f.idLines);
@@ -133,4 +139,14 @@ describe("Indonesian parser figures vs the T-084 baseline", () => {
       }
     },
   );
+});
+
+describe("fewerLinesCause", () => {
+  it("says whether a missing item is glued to another line or missing", async () => {
+    const { fewerLinesCause } = await import("../../src/content/parserBaseline.js");
+    const ours = ["**Satu.** Teks satu. Dua kata yang lain sekali di sini."];
+    expect(fewerLinesCause(ours, ["**Satu**. Teks satu.", "**Dua kata yang lain sekali di sini**."])).toBe("glued");
+    expect(fewerLinesCause(ours, ["**Satu**. Teks satu. Dua kata yang lain sekali di sini.", "**Tiga**. Baru sama sekali tidak ada."])).toBe("missing");
+    expect(fewerLinesCause(ours, ["**Satu**. Teks satu. Dua kata yang lain sekali di sini."])).toBe("missing-also-in-theirs");
+  });
 });

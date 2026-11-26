@@ -370,7 +370,49 @@ function caseKeepReplace(text: string, from: string, to: string): string {
 
 /** Their `**Term**. text` → our `**Term.** text`. */
 function toOurTermForm(text: string): string {
-  return text.replace(/^\*\*([^*]+?)\*\*([.:])(\s|$)/, "**$1$2**$3");
+  return text.replace(/^\*\*([^*]+?)\*\*([.:])(\s|$)/, (_m, term: string, p: string, sp: string) =>
+    // A term that already ends in ? ! or . gets no extra period (review 2)
+    /[?!.]$/.test(term.trim()) ? `**${term}**${sp}` : `**${term}${p}**${sp}`,
+  );
+}
+
+function words(s: string): string[] {
+  return normalizeForCompare(s)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/** Word overlap (Dice) of two units' compare texts. */
+function wordDice(a: string, b: string): number {
+  const wa = words(a);
+  const wb = words(b);
+  if (!wa.length && !wb.length) return 1;
+  const m = new Map<string, number>();
+  for (const w of wa) m.set(w, (m.get(w) ?? 0) + 1);
+  let inter = 0;
+  for (const w of wb) {
+    const c = m.get(w) ?? 0;
+    if (c) {
+      inter++;
+      m.set(w, c - 1);
+    }
+  }
+  return (2 * inter) / (wa.length + wb.length);
+}
+
+/**
+ * Two units paired by position are trusted only when they look alike (same
+ * text, or at least 70 % of their words in common). Otherwise the pairing is
+ * a shift and pairing goes by content instead (review 2).
+ */
+function looksAlike(a: string, b: string): boolean {
+  return textsEqual(a, b) || wordDice(a, b) >= 0.7;
+}
+
+function allAlike(o: Unit[], t: Unit[]): boolean {
+  return o.length === t.length && o.every((u, i) => looksAlike(u.text, t[i]!.text));
 }
 
 interface Decision {
@@ -484,7 +526,9 @@ function boldDecision(
   }
   const rest = after.slice(pm[0].length);
   if (!rest.trim()) return { term, reason: "whole-line" };
-  return { term, add: `**${term}${pm[1] ?? "."}** ${rest}` };
+  // A term ending in ? ! or . gets no added period (review 2)
+  const close = pm[1] ?? (/[?!.]$/.test(term) ? "" : ".");
+  return { term, add: `**${term}${close}** ${rest}` };
 }
 
 function renderReplacement(u: Unit, text: string, oursLines: string[]): string[] {
@@ -699,7 +743,8 @@ function mergeSegments(
         continue;
       }
     }
-    if (t && t.units.length === o.units.length) {
+    // By position only when every pair looks alike (no shifted pairs)
+    if (t && t.units.length === o.units.length && allAlike(o.units.slice(from), t.units.slice(from))) {
       o.units.forEach((ou, i) => compareUnit(o.key, i, ou, t.units[i]!));
       continue;
     }
@@ -711,7 +756,7 @@ function mergeSegments(
       //    the same lines differently. `unit` is then the line position.
       const oLines = toLineUnits(o.units.slice(from), ours.lines);
       const tLines = toLineUnits(t.units.slice(from), theirs.lines);
-      if (oLines.length === tLines.length) {
+      if (allAlike(oLines, tLines)) {
         oLines.forEach((ou, i) => compareUnit(o.key, from + i, ou, tLines[i]!));
         continue;
       }
@@ -730,8 +775,8 @@ function mergeSegments(
             compareUnit(o.key, at, g.o[0]!, g.t[0]!);
             continue;
           }
-          if (g.o.length === 1 && g.t.length === 1) {
-            // One unit each with different text: classified as any unit
+          if (g.o.length === 1 && g.t.length === 1 && looksAlike(g.o[0]!.text, g.t[0]!.text)) {
+            // One unit each, alike but not equal: classified as any unit
             compareUnit(o.key, at, g.o[0]!, g.t[0]!);
             continue;
           }
