@@ -28,23 +28,34 @@ const load = () => {
   return { bundle, sources };
 };
 
+// Correction 1, item 5: say so when these tests do not run
+if (!haveEn) console.warn(`reviewRun: SKIPPED — no en_obs-tf clone in ${EN} (clone it at 59f74b7 to run the real-data checks)`);
+if (!haveDocx) console.warn(`reviewRun: SKIPPED (calibration) — the 50 Word files are not in ${DOCX}`);
+
 describe.skipIf(!haveEn)("classifier on the T-084 merge report", () => {
-  it("classifies the 939 unclassified differences with the versioned figures per rule", () => {
+  it("classifies the unclassified differences with fixed figures per rule (not read from a generated report)", () => {
     const { sources } = load();
     const conv = englishConventions(sources);
     const merge = JSON.parse(readFileSync(path.join(OUT, "bahtraku-merge-report.json"), "utf8"));
     const diffs = merge.unclassified.map((d: Parameters<typeof classifyDiff>[0]) => classifyDiff(d, conv));
-    expect(diffs.length).toBe(939);
+    // 939 before correction 1; item 9 joined «Pertanyaan- Pertanyaan» (8, 45, 46, 48) and «Detail- detail» (49): 4 fewer
+    expect(diffs.length).toBe(935);
     const byRule: Record<string, number> = {};
     for (const d of diffs) byRule[d.rule] = (byRule[d.rule] ?? 0) + 1;
-    const report = JSON.parse(readFileSync(path.join(OUT, "review-report.json"), "utf8"));
-    expect(byRule).toEqual(report.totals.byRule);
-    // Every code decision in the versioned file is one the classifier makes now
+    expect(byRule).toEqual({
+      "2:form": 317,
+      "2:form-english": 346,
+      "3:hyphen-other": 35,
+      "3:hyphen-reduplication": 31,
+      "4:empty-side": 9,
+      "4:words": 197,
+    });
+    // Every code decision in the versioned file is one the classifier makes now (item 8 holds some back)
     const code = new Set(diffs.filter((d: { by: string }) => d.by === "code").map((d: { key: string }) => d.key));
     const file = parseDecisionsFile(readFileSync(path.join(OUT, "review-decisions.json"), "utf8"));
     const codeInFile = file.decisions.filter((d) => d.by === "code" && d.decision === "ours");
     expect(codeInFile.every((d) => code.has(d.key))).toBe(true);
-    expect(codeInFile.length).toBe(code.size);
+    expect(codeInFile.length).toBe(326);
   });
 });
 

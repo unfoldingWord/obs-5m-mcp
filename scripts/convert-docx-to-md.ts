@@ -43,7 +43,9 @@ import {
 import {
   applyAnomalyEdits,
   createReviewApplier,
+  groupEditDecisions,
   parseDecisionsFile,
+  type GroupItem,
   type Problem,
 } from "../src/content/reviewDecisions.js";
 import {
@@ -121,6 +123,7 @@ const BAHTRAKU_REPO = "https://git.door43.org/bahtraku/id_obs_tf";
 const BAHTRAKU_COMMIT = "1992881978d90e3a408fadbbf5322cfd162149da";
 const MERGE_REPORT_PATH = path.join(OUT_DIR, "bahtraku-merge-report.json");
 const REVIEW_DECISIONS_PATH = path.join(OUT_DIR, "review-decisions.json");
+const REVIEW_GROUPS_PATH = path.join(OUT_DIR, "review-groups.json");
 
 const DOCX_BASENAME = /^OBS (\d+) \(Indonesia\)\.docx$/i;
 const SHARED_TX = new Set([
@@ -474,17 +477,28 @@ async function main() {
     ? parseDecisionsFile(readFileSync(REVIEW_DECISIONS_PATH, "utf8")).decisions
     : [];
   const reviewApplier = createReviewApplier(reviewDecisions);
+  // Group decisions (e.g. group:repeat-bold-safe): applied only with Abel's approval in review-decisions.json
+  const reviewGroups = existsSync(REVIEW_GROUPS_PATH)
+    ? (Object.fromEntries(
+        Object.entries(JSON.parse(readFileSync(REVIEW_GROUPS_PATH, "utf8")) as Record<string, unknown>).filter(([k]) =>
+          k.startsWith("group:"),
+        ),
+      ) as Record<string, GroupItem[]>)
+    : {};
+  const anomalyDecisions = [...reviewDecisions, ...groupEditDecisions(reviewDecisions, reviewGroups)];
   const reviewProblems: Problem[] = [];
   const reviewAnomaliesApplied: string[] = [];
+  const reviewNotFound: string[] = [];
   const applyReviewAnomalies = (
     story: number,
     part: "story" | "community" | "shared",
     markdown: string,
     name?: string,
   ): string => {
-    const r = applyAnomalyEdits({ story, part, markdown, name }, reviewDecisions);
+    const r = applyAnomalyEdits({ story, part, markdown, name }, anomalyDecisions);
     reviewProblems.push(...r.problems);
     reviewAnomaliesApplied.push(...r.applied);
+    reviewNotFound.push(...r.notFound);
     return r.markdown;
   };
   const mergeByStory: Array<{ story: number; results: StoryMergeResult[] }> = [];
@@ -1144,6 +1158,10 @@ async function main() {
     for (const s of reviewApplier.skippedForms()) {
       console.warn(`  form ${s.key} could not be applied to ${s.caseKey}: ours kept`);
     }
+    // Correction 1, item 2: an anomaly edit whose unit is gone is skipped, said and counted
+    for (const k of reviewNotFound) console.warn(`  anomaly edit ${k}: its unit is not in the output any more; not applied`);
+    const skipped = reviewApplier.skippedForms().length + reviewNotFound.length;
+    if (skipped) console.warn(`Review decisions skipped: ${skipped} (ours kept; run npm run review:id)`);
     const problems = [...reviewApplier.problems(), ...reviewProblems];
     if (problems.length) {
       for (const p of problems) console.error(`  invalid review decision ${p.key}: ${p.reason}`);

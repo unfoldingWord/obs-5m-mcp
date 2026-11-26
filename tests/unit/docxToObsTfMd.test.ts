@@ -1459,3 +1459,13 @@ Jawablah pertanyaan-pertanyaan teologi berikut ini. ${AI_TRANSLATION_COMMENT}
     }, 30_000); // converts 16 real docx files; 5 s default is too tight under load
   });
 });
+
+describe("T-086 correction 1, item 9: hyphen followed by a space in a heading", () => {
+  it("joins «Pertanyaan- Pertanyaan» in headings only (8, 45, 46, 48)", async () => {
+    const { fixHeadingHyphenSpace } = await import("../../src/content/docxToObsTfMd.js");
+    expect(fixHeadingHyphenSpace("### Pertanyaan- Pertanyaan Observasi\nTeks- teks biasa.")).toBe(
+      "### Pertanyaan-Pertanyaan Observasi\nTeks- teks biasa.",
+    );
+    expect(fixHeadingHyphenSpace("## Studi Komunitas: Saleh - Membuat")).toBe("## Studi Komunitas: Saleh - Membuat");
+  });
+});

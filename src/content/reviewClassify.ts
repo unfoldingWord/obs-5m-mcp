@@ -20,7 +20,8 @@ export type ReviewRule =
   | "3:hyphen-reduplication"
   | "3:hyphen-other"
   | "4:words"
-  | "4:empty-side";
+  | "4:empty-side"
+  | "2:form-bold-anomaly";
 
 export const REVIEW_RULES: Record<ReviewRule, string> = {
   "2:form": "Only spaces, quotes, bold, case or punctuation differ: ours (code).",
@@ -30,6 +31,8 @@ export const REVIEW_RULES: Record<ReviewRule, string> = {
   "3:hyphen-other": "A hyphen between different words or a dash: AI case.",
   "4:words": "Different words: AI case (theirs only when it fixes an evident error of ours).",
   "4:empty-side": "One side empty: AI case.",
+  "2:form-bold-anomaly":
+    "Form only, in a translation question whose bold term is wrong (differs from theirs, or a bold anomaly): not signed `ours` by code; the anomaly of that unit decides (an AI case when there is none).",
 };
 
 export interface DiffInput {
@@ -45,11 +48,13 @@ export interface ClassifiedDiff extends DiffInput {
   key: string;
   blockType: string;
   rule: ReviewRule;
-  by: "code" | "ai";
+  by: "code" | "ai" | "anomaly";
   /** Code decision (`ours`) when `by` is code. */
   decision?: "ours";
   /** Form keys (only for `2:form-english`). */
   forms: string[];
+  /** `2:form-bold-anomaly`: the anomalies of our unit that decide it. */
+  anomalyKeys?: string[];
 }
 
 /* ------------------------------------------------------------------ */

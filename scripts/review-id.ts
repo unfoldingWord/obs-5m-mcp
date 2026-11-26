@@ -21,11 +21,20 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractDocxParagraphTexts } from "../src/content/docxToObsTfMd.js";
-import { buildCorpus, detectAnomalies, outputWordsOf, type Anomaly, type DetectPart } from "../src/content/reviewAnomalies.js";
-import { classifyDiff, REVIEW_RULES, type ClassifiedDiff } from "../src/content/reviewClassify.js";
-import { EN_COMMIT, EN_REPO, englishConventions, loadEnglishClone, storySources } from "../src/content/reviewSources.js";
 import {
+  buildCorpus,
+  detectAnomalies,
+  outputWordsOf,
+  splitRepeatBoldSafe,
+  type Anomaly,
+  type DetectPart,
+} from "../src/content/reviewAnomalies.js";
+import { classifyDiff, REVIEW_RULES, type ClassifiedDiff } from "../src/content/reviewClassify.js";
+import { communityRef, EN_COMMIT, EN_REPO, englishConventions, loadEnglishClone, storySources } from "../src/content/reviewSources.js";
+import {
+  appliedAnomalyEditKeys,
   DECISIONS_NOTE,
+  groupEditDecisions,
   importAnswers,
   parseDecisionsFile,
   resolveDecisions,
@@ -33,7 +42,15 @@ import {
   type ReviewDecision,
   type Targets,
 } from "../src/content/reviewDecisions.js";
-import { buildCards, buildReviewReport, codeDecisions, stringifyCompact } from "../src/content/reviewCards.js";
+import {
+  buildCards,
+  buildConsistencyList,
+  buildReviewReport,
+  CARD_EXCLUDED_RULES,
+  codeDecisions,
+  deferBoldForms,
+  stringifyCompact,
+} from "../src/content/reviewCards.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = path.join(ROOT, "data", "obs-tf-md", "id");
@@ -42,6 +59,9 @@ const MERGE_REPORT = path.join(OUT_DIR, "bahtraku-merge-report.json");
 export const DECISIONS_PATH = path.join(OUT_DIR, "review-decisions.json");
 const REPORT_PATH = path.join(OUT_DIR, "review-report.json");
 const CARDS_DIR = path.join(OUT_DIR, "review-cards");
+export const GROUPS_PATH = path.join(OUT_DIR, "review-groups.json");
+const CONSISTENCY_PATH = path.join(OUT_DIR, "review-consistency.json");
+const SAFE_GROUP = "group:repeat-bold-safe";
 const DOCX_DIR = path.join(ROOT, "data", "incoming-docx");
 const SHARED = ["movement_2_drafting.md", "movement_3_checking.md", "movement_4.md", "movement_5.md", "conclusion.md"];
 
@@ -71,7 +91,7 @@ function main() {
   const conv = englishConventions(sources);
 
   // 1. Classifier
-  const diffs: ClassifiedDiff[] = merge.unclassified.map((d) => classifyDiff(d, conv));
+  const classified: ClassifiedDiff[] = merge.unclassified.map((d) => classifyDiff(d, conv));
 
   // 2. Detector
   const corpus = buildCorpus(
@@ -85,7 +105,12 @@ function main() {
     const s = sources.get(n)!;
     const wordParagraphs = docxParagraphs(n);
     if (wordParagraphs) wordStories++;
-    const outputWords = outputWordsOf([s.story, s.community ?? "", ...shared]);
+    // Correction 1, item 6: «elsewhere in the story» = the story, its whole unit file, its variants and the shared files
+    const ref = communityRef(s.story);
+    const variants = Object.entries(bundle.transclusions)
+      .filter(([f]) => f.endsWith(`_story_${n}.md`))
+      .map(([, t]) => t);
+    const outputWords = outputWordsOf([s.story, ref ? bundle.transclusions[ref.file] ?? "" : s.community ?? "", ...variants, ...shared]);
     const parts: DetectPart[] = [{ story: n, part: "story", markdown: s.story, english: s.enStory }];
     if (s.community) parts.push({ story: n, part: "community", markdown: s.community, english: s.enCommunity });
     for (const p of parts) anomalies.push(...detectAnomalies(p, { corpus, wordParagraphs, outputWords }));
@@ -96,6 +121,24 @@ function main() {
     anomalies.push(...detectAnomalies({ story: 0, part: "shared", name: f, markdown: md, english: en.tx.get(f) ?? null }, { corpus }));
   }
 
+  // Correction 1, item 8: form-only differences whose bold term is wrong wait for their anomaly
+  const diffs = deferBoldForms(classified, anomalies);
+  // Correction 1, item 10: safe repetitions without bold → a group only Abel can switch on
+  const { safe, rest } = splitRepeatBoldSafe(anomalies);
+  const groupItems = safe.map((a) => ({ key: a.key, story: a.story, part: a.part, block: a.block, excerpt: a.excerpt, text: a.text }));
+  writeFileSync(
+    GROUPS_PATH,
+    stringifyCompact({
+      note:
+        "T-086 group decisions. `group:repeat-bold-safe`: translation questions whose only finding is the term repeated " +
+        "without bold, the term once after «Bagaimana…». Applied by convert:id:docx only when review-decisions.json has " +
+        "an entry with this key, `by: \"abel\"`, `decision: \"theirs\"`. Off until then.",
+      [SAFE_GROUP]: groupItems,
+    }),
+    "utf8",
+  );
+  writeFileSync(CONSISTENCY_PATH, stringifyCompact(buildConsistencyList(anomalies)), "utf8");
+
   // 3. Decisions: previous file, answers, code decisions, validation
   let previous: ReviewDecision[] = [];
   if (existsSync(DECISIONS_PATH)) previous = parseDecisionsFile(readFileSync(DECISIONS_PATH, "utf8")).decisions;
@@ -103,6 +146,7 @@ function main() {
     cases: new Map(diffs.map((d) => [d.key, { key: d.key, ours: d.ours, theirs: d.theirs }])),
     forms: new Set(diffs.flatMap((d) => d.forms)),
     anomalies: new Map(anomalies.map((a) => [a.key, { key: a.key, rule: a.rule, unitText: a.unitText, excerpt: a.excerpt, source: a.source }])),
+    groups: new Set([SAFE_GROUP]),
   };
   let kept = previous.filter((d) => !(d.by === "code" && d.reason in REVIEW_RULES));
   const answersFile = arg("--answers");
@@ -113,18 +157,20 @@ function main() {
     console.log(`Imported ${answersFile}: ${imp.rejected.length} answer(s) rejected`);
     for (const r of imp.rejected) console.log(`  rejected ${r.key}: ${r.reason}`);
   }
-  // Anomaly edits already applied by convert: their unit changed, so the key is gone; the edited text is there.
-  const appliedAnomalyEdits: string[] = [];
-  const pendingCheck = kept.filter((d) => {
-    if (!d.key.startsWith("anomaly|") || d.decision !== "edit" || targets.anomalies.has(d.key)) return true;
-    const story = Number(d.key.split("|")[1]);
-    const texts = story === 0 ? shared : [sources.get(story)?.story ?? "", sources.get(story)?.community ?? ""];
-    if (texts.some((t) => t.includes(d.text!))) {
-      appliedAnomalyEdits.push(d.key);
-      return false;
-    }
-    return true;
-  });
+  // Anomaly edits already applied by convert: their unit changed, so the key is gone. Correction 1, item 4:
+  // counted as applied only when undoing them in their own unit gives back the unit the key names.
+  const gone = kept.filter((d) => d.key.startsWith("anomaly|") && d.decision === "edit" && !targets.anomalies.has(d.key));
+  const appliedSet = new Set<string>();
+  for (let n = 1; n <= 50; n++) {
+    const s = sources.get(n)!;
+    for (const k of appliedAnomalyEditKeys({ story: n, part: "story", markdown: s.story }, gone)) appliedSet.add(k);
+    if (s.community) for (const k of appliedAnomalyEditKeys({ story: n, part: "community", markdown: s.community }, gone)) appliedSet.add(k);
+  }
+  for (const f of SHARED) {
+    for (const k of appliedAnomalyEditKeys({ story: 0, part: "shared", name: f, markdown: bundle.transclusions[f] ?? "" }, gone)) appliedSet.add(k);
+  }
+  const appliedAnomalyEdits = [...appliedSet].sort();
+  const pendingCheck = kept.filter((d) => !appliedSet.has(d.key));
   const overridden = new Set(kept.map((d) => d.key));
   const code = codeDecisions(diffs, previous, TODAY).filter((d) => !overridden.has(d.key));
   const resolution = resolveDecisions([...code, ...pendingCheck], targets, TODAY);
@@ -132,7 +178,7 @@ function main() {
   writeFileSync(DECISIONS_PATH, stringifyDecisionsFile({ note: DECISIONS_NOTE, decisions: finalDecisions }), "utf8");
 
   // 4. Cards (only what is undecided) and report
-  const cards = buildCards({ diffs, anomalies, decisions: finalDecisions, sources, unresolved: resolution.unresolved });
+  const cards = buildCards({ diffs, anomalies: rest, decisions: finalDecisions, sources, unresolved: resolution.unresolved });
   rmSync(CARDS_DIR, { recursive: true, force: true });
   mkdirSync(CARDS_DIR, { recursive: true });
   for (const [name, content] of cards.files) writeFileSync(path.join(CARDS_DIR, name), content, "utf8");
@@ -149,13 +195,34 @@ function main() {
     },
     appliedAnomalyEdits,
   });
-  writeFileSync(REPORT_PATH, stringifyCompact(report as unknown as Record<string, unknown>), "utf8");
+  const approved = groupEditDecisions(finalDecisions, { [SAFE_GROUP]: groupItems }).length > 0;
+  const cardAnomalies = rest.filter((a) => !CARD_EXCLUDED_RULES.has(a.rule));
+  const cardsByRule: Record<string, number> = {};
+  for (const a of cardAnomalies) cardsByRule[a.rule] = (cardsByRule[a.rule] ?? 0) + 1;
+  const extended = {
+    ...report,
+    totals: {
+      ...report.totals,
+      anomaliesInCards: cardAnomalies.length,
+      anomaliesInCardsByRule: Object.fromEntries(Object.entries(cardsByRule).sort(([a], [b]) => (a < b ? -1 : 1))),
+      repeatBoldSafe: groupItems.length,
+      consistencyForAbel: anomalies.filter((a) => CARD_EXCLUDED_RULES.has(a.rule)).length,
+      deferredToAnomaly: diffs.filter((d) => d.rule === "2:form-bold-anomaly" && d.by === "anomaly").length,
+    },
+    groups: { [SAFE_GROUP]: { units: groupItems.length, approvedByAbel: approved } },
+    deferredToAnomaly: diffs
+      .filter((d) => d.rule === "2:form-bold-anomaly")
+      .map((d) => ({ key: d.key, anomalyKeys: d.anomalyKeys ?? [] })),
+  };
+  writeFileSync(REPORT_PATH, stringifyCompact(extended as unknown as Record<string, unknown>), "utf8");
 
   const t = report.totals;
   console.log(
     `${t.differences} differences: ${Object.entries(t.byRule).map(([k, v]) => `${k} ${v}`).join(", ")}\n` +
       `code decisions ${t.decidedByCode}; AI cases ${t.aiCases}; forms ${t.forms} (${t.formCases} cases); anomalies ${t.anomalies}\n` +
       `pending: ${t.pending.cases} cases, ${t.pending.forms} forms, ${t.pending.anomalies} anomalies; cards ${t.cardsChars} chars\n` +
+      `in cards: ${extended.totals.anomaliesInCards} anomalies; repeat-bold safe (group, off until Abel) ${groupItems.length}; ` +
+      `consistency list ${extended.totals.consistencyForAbel}; deferred to anomaly ${extended.totals.deferredToAnomaly}\n` +
       `obsolete ${t.obsolete}; unresolved ${t.unresolved}; human after retry ${t.humanAfterRetry}`,
   );
   if (wordStories < 50) console.warn(`Only ${wordStories} of 50 Word files in ${DOCX_DIR}: the Word rules ran on those only.`);

@@ -99,7 +99,7 @@ describe("validation of an anomaly (wrong in both)", () => {
   it("an edit that rewrites a word is rejected", () => {
     expect(validateAnomaly(ai(key, "edit", { text: "Ia berada di tempat ini." }), target).ok).toBe(false);
   });
-  it("marks and bold are free (no word changes)", () => {
+  it("marks are free and bold may be added (no word changes)", () => {
     const k2 = anomalyKey(37, "trans:37-09", "punct-vs-word", unitText, "**Lazarus, keluarlah** Yesus");
     const r = validateAnomaly(ai(k2, "edit", { text: "**Lazarus, keluarlah!** Yesus" }), { key: k2, rule: "punct-vs-word", unitText, excerpt: "**Lazarus, keluarlah** Yesus" });
     expect(r.ok).toBe(true);
@@ -236,5 +236,103 @@ describe("anomaly edits applied to the final text", () => {
     );
     expect(out.markdown).toContain("Yesus ada di sini bersama mereka.");
     expect(out.problems).toEqual([]);
+  });
+});
+
+describe("T-086 correction 1, item 1: no decision takes away one of our bolds", () => {
+  const ours = "**Lazarus, keluarlah** Yesus berbicara kepada Lazarus.";
+  it("`theirs` without our bold is rejected", () => {
+    const r = validateCase(ai("k", "theirs"), { key: "k", ours, theirs: "Lazarus, keluarlah! Yesus berbicara kepada Lazarus." });
+    expect(r.ok).toBe(false);
+    expect(r.ok ? "" : r.reason).toMatch(/bold/);
+  });
+  it("a case `edit` without our bold is rejected", () => {
+    expect(validateCase(ai("k", "edit", { text: "Lazarus, keluarlah Yesus berbicara kepada Lazarus." }), { key: "k", ours, theirs: ours }).ok).toBe(false);
+  });
+  it("an anomaly `edit` without our bold is rejected…", () => {
+    const t = { key: "k", rule: "punct-vs-word", unitText: ours, excerpt: ours };
+    expect(validateAnomaly(ai("k", "edit", { text: "Lazarus, keluarlah! Yesus berbicara kepada Lazarus." }), t).ok).toBe(false);
+  });
+  it("…unless the finding is that bold itself (cut or glued term): it may move", () => {
+    const u = "**tetapi Dia menunggu di mana** Dia berada selama dua hari. Yesus mengasihi.";
+    const t = { key: "k", rule: "trans-term-cut", unitText: u, excerpt: "**tetapi Dia menunggu di mana** Dia berada selama dua hari." };
+    expect(validateAnomaly(ai("k", "edit", { text: "**tetapi Dia menunggu di mana Dia berada selama dua hari.**" }), t).ok).toBe(true);
+  });
+  it("broken asterisks may lose marks", () => {
+    const u = "Jika ada bagian *perlu dibuat, buatlah penyesuaian ini**.***";
+    const t = { key: "k", rule: "asterisks-unbalanced", unitText: u, excerpt: u };
+    expect(validateAnomaly(ai("k", "edit", { text: "*Jika ada bagian perlu dibuat, buatlah penyesuaian ini.*" }), t).ok).toBe(true);
+  });
+});
+
+describe("T-086 correction 1, item 2: an anomaly edit whose unit is gone", () => {
+  it("is reported as not found", () => {
+    const md = `---\ntitle: X\n---\n## Pengantar\nYesus ada di sana.\n`;
+    const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, [
+      ai("anomaly|3|intro|nonstandard-spelling|000000000000|111111111111", "edit", { text: "x", excerpt: "y" }),
+    ]);
+    expect(out.notFound).toEqual(["anomaly|3|intro|nonstandard-spelling|000000000000|111111111111"]);
+  });
+});
+
+describe("T-086 correction 1, item 3: a form only touches form differences", () => {
+  it("not a difference with other words", () => {
+    const ours = "**tidur** Ketika. Bagaimana Anda mengungkapkan tidur sebagai cara?";
+    const theirs = "**tidur** Waktu. Bagaimana Anda mengungkapkan **tidur** sebagai cara?";
+    const applier = createReviewApplier([ai("form|trans|repeat-bold|plain>bold", "theirs")]);
+    expect(applier.mergeHook().decide({ story: 1, part: "story", block: "trans:01-01", unit: 1, ours, theirs })).toBeNull();
+  });
+});
+
+describe("T-086 correction 1, item 4: anomaly edits counted as applied only in their unit", () => {
+  const unit = "Yesus ada disini. Mereka ada disini juga.";
+  const k1 = anomalyKey(3, "intro", "nonstandard-spelling", unit, "Yesus ada disini.");
+  const k2 = anomalyKey(3, "intro", "nonstandard-spelling", unit, "Mereka ada disini juga.");
+  const d1 = ai(k1, "edit", { text: "Yesus ada di sini.", excerpt: "Yesus ada disini." });
+  const d2 = ai(k2, "edit", { text: "Mereka ada di sini juga.", excerpt: "Mereka ada disini juga." });
+  it("both edits in the edited unit", async () => {
+    const { appliedAnomalyEditKeys } = await import("../../src/content/reviewDecisions.js");
+    const md = `---\ntitle: X\n---\n## Pengantar\nYesus ada di sini. Mereka ada di sini juga.\n`;
+    expect(appliedAnomalyEditKeys({ story: 3, part: "story", markdown: md }, [d1, d2]).sort()).toEqual([k1, k2].sort());
+  });
+  it("not when the text only appears in another unit", async () => {
+    const { appliedAnomalyEditKeys } = await import("../../src/content/reviewDecisions.js");
+    const md = `---\ntitle: X\n---\n## Pengantar\n${unit}\n\n### Pokok Pikiran Utama\nYesus ada di sini.\n`;
+    expect(appliedAnomalyEditKeys({ story: 3, part: "story", markdown: md }, [d1])).toEqual([]);
+  });
+});
+
+describe("T-086 correction 1, item 10: group decision repeat-bold-safe", () => {
+  const unit = "**tidur** Ketika. Bagaimana Anda mengungkapkan tidur sebagai cara?";
+  const key = anomalyKey(3, "trans:03-01", "trans-repeat-not-bold", unit, "Bagaimana Anda mengungkapkan tidur");
+  const group = [{ key, excerpt: "Bagaimana Anda mengungkapkan tidur", text: "Bagaimana Anda mengungkapkan **tidur**" }];
+  it("is off without an approval by Abel (an AI entry is not enough)", async () => {
+    const { groupEditDecisions } = await import("../../src/content/reviewDecisions.js");
+    expect(groupEditDecisions([], { "group:repeat-bold-safe": group })).toEqual([]);
+    expect(groupEditDecisions([ai("group:repeat-bold-safe", "theirs")], { "group:repeat-bold-safe": group })).toEqual([]);
+  });
+  it("with Abel's `theirs`, each listed unit gets its edit (applied as an anomaly edit)", async () => {
+    const { groupEditDecisions } = await import("../../src/content/reviewDecisions.js");
+    const approved = groupEditDecisions([{ ...ai("group:repeat-bold-safe", "theirs"), by: "abel" }], { "group:repeat-bold-safe": group });
+    expect(approved).toMatchObject([{ key, decision: "edit", text: "Bagaimana Anda mengungkapkan **tidur**", excerpt: "Bagaimana Anda mengungkapkan tidur" }]);
+    const md = `---\ntitle: X\n---\n### Pertanyaan-Pertanyaan Penerjemahan\nGunakan.\n\n#### 03-01  \n${unit}\n`;
+    expect(applyAnomalyEdits({ story: 3, part: "story", markdown: md }, approved).markdown).toContain("mengungkapkan **tidur** sebagai");
+  });
+  it("a group key is a valid decision key", () => {
+    expect(() => parseDecisionsFile(JSON.stringify({ note: "", decisions: [{ ...ai("group:repeat-bold-safe", "theirs"), by: "abel" }] }))).not.toThrow();
+  });
+});
+
+describe("T-086 correction 1, item 11: short keys and identical cases", () => {
+  const ours = "Penyakit ini tidak akan dipikrikan.";
+  const theirs = "Penyakit ini tidak akan dipikirkan.";
+  const k1 = caseKey(11, "cs:3", ours, theirs);
+  const k2 = caseKey(12, "cs:1", ours, theirs);
+  const targets = { cases: new Map([[k1, { key: k1, ours, theirs }], [k2, { key: k2, ours, theirs }]]), forms: new Set<string>(), anomalies: new Map() };
+  it("a short key resolves and the answer covers the identical cases of other stories", () => {
+    const short = `c|${k1.split("|").slice(3).join("|")}`;
+    const r = importAnswers({ answers: [{ key: short, decision: "theirs", reason: "errata" }] }, targets, [], "ai", "2026-11-26");
+    expect(r.rejected).toEqual([]);
+    expect(r.decisions.map((d) => d.key).sort()).toEqual([k1, k2].sort());
   });
 });

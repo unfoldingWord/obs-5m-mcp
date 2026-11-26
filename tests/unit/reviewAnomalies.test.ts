@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCorpus,
+  outputWordsOf,
   detectAnomalies,
   englishToIdHeadings,
   type Anomaly,
@@ -245,5 +246,53 @@ describe("keys and cards", () => {
       expect(x.key.startsWith("anomaly|37|trans:37-02|")).toBe(true);
       expect(x.unitText).toContain(x.excerpt);
     }
+  });
+});
+
+describe("T-086 correction 1", () => {
+  it("item 6: a Word sentence present elsewhere in the story is not missing", () => {
+    const md = trans("**Mereka tidak lagi menjadi budak.** Ketika mereka berada di Mesir, mereka adalah budak. Bagaimana Anda mengungkapkan **mereka tidak lagi menjadi budak** sebagai?", "12-11");
+    const word = [
+      "Mereka tidak lagi menjadi budak. Bangsa Israel bukan lagi budak sekarang. Ketika mereka berada di Mesir, mereka adalah budak. Bagaimana Anda mengungkapkan mereka tidak lagi menjadi budak sebagai?",
+    ];
+    const elsewhere = `${md}\nBangsa Israel bukan lagi budak sekarang.\n`;
+    const a = run({ markdown: md, story: 12 }, { wordParagraphs: word, outputWords: outputWordsOf([elsewhere]) });
+    expect(a.filter((x) => x.rule === "word-sentence-missing")).toEqual([]);
+  });
+  it("item 6: the Word spelling fixes of T-084 apply on both sides", () => {
+    const md = `${STORY_HEAD}## Pengantar\nIni adalah pertanyaan diskursus yang penting bagi kita. Kita membaca bersama hari ini.\n`;
+    const word = ["Ini adalah pertanyaan diskurus yang penting bagi kita. Kita membaca bersama hari ini."];
+    expect(run({ markdown: md }, { wordParagraphs: word }).filter((x) => x.rule === "word-sentence-missing")).toEqual([]);
+  });
+  it("item 6: the card says how many sentences the English unit has", () => {
+    const md = trans("**Mereka tidak lagi menjadi budak.** Ketika mereka berada di Mesir, mereka adalah budak. Bagaimana Anda mengungkapkan **mereka tidak lagi menjadi budak** sebagai?", "12-11");
+    const en = englishToIdHeadings(
+      "---\n---\n### Translation Questions\nUse.\n\n#### 12-11  \n**not slaves anymore** The Israelites were not slaves anymore. When they were in Egypt, they were slaves. How would you express **not slaves anymore** as?\n",
+    );
+    const word = [
+      "Mereka tidak lagi menjadi budak. Bangsa Israel bukan lagi budak sekarang. Ketika mereka berada di Mesir, mereka adalah budak. Bagaimana Anda mengungkapkan mereka tidak lagi menjadi budak sebagai?",
+    ];
+    const hit = run({ markdown: md, story: 12, english: en }, { wordParagraphs: word }).find((x) => x.rule === "word-sentence-missing")!;
+    expect(hit.detail).toMatch(/English unit: 3 sentences; ours: 2/);
+  });
+  it("item 9: hyphen followed by a space in a heading", () => {
+    expect(rules(run({ markdown: `${STORY_HEAD}### Pertanyaan- Pertanyaan Observasi\nJawab.\n` }))).toContain("heading-hyphen-space");
+  });
+  it("item 8: a bold cut before a capitalized word the question repeats (13-11)", () => {
+    const a = run({ markdown: trans("**pengganti** Allah Bangsa itu menyembah berhala emas. Bagaimana Anda akan mengungkapkan pengganti Allah yang berarti bangsa itu menyembah?", "13-11") });
+    expect(rules(a)).toContain("trans-term-cut");
+  });
+});
+
+describe("T-086 correction 1, item 10: safe repetitions without bold", () => {
+  it("safe: the only finding of its unit and the term once after «Bagaimana…»", async () => {
+    const { splitRepeatBoldSafe } = await import("../../src/content/reviewAnomalies.js");
+    const safe = run({ markdown: trans("**telah tertidur** Ketika. Bagaimana Anda mengungkapkan telah tertidur sebagai cara?") });
+    const twice = run({ markdown: trans("**tidur** Ketika. Bagaimana Anda mengungkapkan tidur sebagai tidur yang lain?") });
+    const other = run({ markdown: trans("**telah tertidur** Ketika  ada. Bagaimana Anda mengungkapkan telah tertidur sebagai cara?") });
+    const s = splitRepeatBoldSafe([...safe, ...twice, ...other]);
+    expect(s.safe.map((x) => x.unitText)).toEqual([safe[0]!.unitText]);
+    expect(s.safe[0]!.text).toBe("Bagaimana Anda mengungkapkan **telah tertidur**");
+    expect(s.rest.filter((x) => x.rule === "trans-repeat-not-bold")).toHaveLength(2);
   });
 });

@@ -76,6 +76,7 @@ export const ANOMALY_RULES = {
   "asterisks-unbalanced": "Unbalanced `*`/`**` or `**.***`.",
   "quotes-unbalanced": "Unbalanced quotes, a closing quote that opens, or a straight quote among curly ones.",
   "double-space": "Two spaces inside a line.",
+  "heading-hyphen-space": "Heading with a hyphen followed by a space («Pertanyaan- Pertanyaan», «Guru- Meninggalkan»).",
   "punct-before-letter": "A mark glued to the next letter (`?d`).",
   "escaped-list-number": "Escaped list number (`1\\.`).",
   "hyphen-near-reduplication": "Hyphen between two almost equal sides (`Detai-detail`).",
@@ -480,7 +481,11 @@ export function detectAnomalies(part: DetectPart, ctx: DetectContext = {}): Anom
     if (best === tw.length) {
       const next = words(term.after).slice(0, 2);
       const cont = pw.slice(at + best, at + best + 2);
-      if (next.length === 2 && cont.length === 2 && next[0] === cont[0] && next[1] === cont[1] && !TERM_CONNECTORS.has(cont[0]!)) {
+      // Correction 1, item 8: one capitalized word is enough (13-11 `**pengganti** Allah Bangsa itu…`)
+      const firstAfter = /^[.:]?\s*(\p{L}+)/u.exec(term.after)?.[1] ?? "";
+      const oneCapital = next.length >= 1 && cont.length >= 1 && next[0] === cont[0] && /^\p{Lu}/u.test(firstAfter);
+      const two = next.length === 2 && cont.length === 2 && next[0] === cont[0] && next[1] === cont[1];
+      if ((two || oneCapital) && !TERM_CONNECTORS.has(cont[0]!)) {
         add(u, "trans-term-cut", sentenceAround(text, 0, termEnd), "The explanation continues the bold term as the question repeats it.");
       }
     } else if (best >= 2 && best < tw.length) {
@@ -536,6 +541,11 @@ export function detectAnomalies(part: DetectPart, ctx: DetectContext = {}): Anom
         if (pos < 0) pos = Math.max(0, text.search(/['‘’"]/));
         add(u, "quotes-unbalanced", sentenceAround(text, pos, pos + 1), issues.join("; "));
       }
+    }
+    // Correction 1, item 9: «Pertanyaan- Pertanyaan» in a heading
+    if (u.heading) {
+      const hm = /\p{L}-\s+\p{L}/u.exec(text);
+      if (hm) add(u, "heading-hyphen-space", text, `«${hm[0]}»`);
     }
     // Double space inside a line
     for (const m of text.matchAll(/\S( {2,})(?=\S)/g)) {
@@ -732,7 +742,8 @@ export function detectAnomalies(part: DetectPart, ctx: DetectContext = {}): Anom
               if (!m) continue;
               let e = m.index + m[0].length;
               while (e < u.unit.text.length && /[.?!*”"’)]/.test(u.unit.text[e]!)) e++;
-              add(u, "word-sentence-missing", u.unit.text.slice(m.index, e), `Word sentence missing ${n === long[i - 1] ? "after" : "before"} this one.`, {
+              const counts = u.en ? ` English unit: ${sentenceCount(u.en.text)} sentences; ours: ${sentenceCount(u.unit.text)}.` : "";
+              add(u, "word-sentence-missing", u.unit.text.slice(m.index, e), `Word sentence missing ${n === long[i - 1] ? "after" : "before"} this one.${counts}`, {
                 source: s.raw,
               });
               return;
@@ -781,5 +792,55 @@ export function detectAnomalies(part: DetectPart, ctx: DetectContext = {}): Anom
 
 /** Normalized words of texts (for `outputWords`). */
 export function outputWordsOf(texts: string[]): string {
-  return texts.map((t) => words(normalizeForCompare(t)).join(" ")).join(" ");
+  // Correction 1, item 6: the T-084 spelling fixes on this side too
+  return texts.map((t) => fixWords(words(normalizeForCompare(t))).join(" ")).join(" ");
+}
+
+/** Sentences of a unit after its leading bold term. */
+function sentenceCount(text: string): number {
+  const t = leadingTerm(text);
+  const body = t ? text.slice(text.indexOf(t.raw) + t.raw.length) : text;
+  return splitSentences(body.replace(/\*\*/g, "").replace(/^[.:]?\s*/, "")).filter((s) => words(s).length).length;
+}
+
+export interface SafeRepeat extends Anomaly {
+  /** The excerpt with its last repetition of the term in bold. */
+  text: string;
+}
+
+/**
+ * Correction 1, item 10: `trans-repeat-not-bold` findings the code can fix
+ * without a person: the only finding of their unit, and the term appears once
+ * after «Bagaimana…». The fix bolds that repetition (no word changes).
+ */
+export function splitRepeatBoldSafe(anomalies: Anomaly[]): { safe: SafeRepeat[]; rest: Anomaly[] } {
+  const perUnit = new Map<string, number>();
+  const unitKey = (a: Anomaly) => `${a.story}\u0000${a.part}\u0000${a.block}\u0000${a.unitText}`;
+  for (const a of anomalies) perUnit.set(unitKey(a), (perUnit.get(unitKey(a)) ?? 0) + 1);
+  const safe: SafeRepeat[] = [];
+  const rest: Anomaly[] = [];
+  for (const a of anomalies) {
+    const fix = a.rule === "trans-repeat-not-bold" && perUnit.get(unitKey(a)) === 1 ? safeRepeatFix(a) : null;
+    if (fix) safe.push({ ...a, text: fix });
+    else rest.push(a);
+  }
+  return { safe, rest };
+}
+
+function safeRepeatFix(a: Anomaly): string | null {
+  const term = leadingTerm(a.unitText);
+  if (!term) return null;
+  const tw = words(term.inner);
+  if (!tw.length) return null;
+  const start = a.unitText.indexOf(term.raw) + term.raw.length;
+  const q = /\bBagaimana\b/i.exec(a.unitText.slice(start));
+  if (!q) return null;
+  const qText = a.unitText.slice(start + q.index);
+  if ([...qText.matchAll(new RegExp(wordsRegex(tw).source, "giu"))].length !== 1) return null;
+  const ex = a.excerpt;
+  if (a.unitText.split(ex).length !== 2) return null;
+  const inEx = [...ex.matchAll(new RegExp(wordsRegex(tw).source, "giu"))];
+  const m = inEx[inEx.length - 1];
+  if (!m || ex.includes("**")) return null;
+  return `${ex.slice(0, m.index!)}**${m[0]}**${ex.slice(m.index! + m[0].length)}`;
 }

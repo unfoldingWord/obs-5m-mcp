@@ -79,7 +79,7 @@ describe("cards", () => {
     const s = JSON.parse(cards.files.get("story-12.json")!);
     expect(s.cases).toHaveLength(1);
     expect(s.cases[0]).toMatchObject({
-      key: diffs[0]!.key,
+      key: `c|${diffs[0]!.key.split("|").slice(3).join("|")}`,
       rule: "4:words",
       blockType: "intro",
       ours: "Ini sama seperrti melintasi laut.",
@@ -88,7 +88,7 @@ describe("cards", () => {
       after: "Paragraf sesudah.",
     });
     expect(s.cases[0]).toHaveProperty("english");
-    expect(s.anomalies[0].findings[0]).toMatchObject({ key: anomaly.key, rule: anomaly.rule, excerpt: anomaly.excerpt });
+    expect(s.anomalies[0].findings[0]).toMatchObject({ key: "a|aaa|bbb", rule: anomaly.rule, excerpt: anomaly.excerpt });
   });
   it("forms: one card per form with up to 5 examples", () => {
     const f = JSON.parse(cards.files.get("forms.json")!);
@@ -148,5 +148,42 @@ describe("report", () => {
     expect(r.totals.anomaliesByRule).toEqual({ "spelling-near-frequent": 1 });
     expect(r.totals.cardsChars).toBe(123);
     expect(r.stories["12"]).toMatchObject({ differences: 9, cases: 1, anomalies: 1 });
+  });
+});
+
+describe("T-086 correction 1", () => {
+  it("item 7: term-closing consistency leaves the cards for a list for Abel", async () => {
+    const { buildConsistencyList } = await import("../../src/content/reviewCards.js");
+    const minority: Anomaly = { ...anomaly, key: "anomaly|12|trans:12-01|trans-term-close-minority|ccc|ddd", rule: "trans-term-close-minority", block: "trans:12-01", blockType: "trans" };
+    const c = buildCards({ diffs: [], anomalies: [minority], decisions: [], sources, unresolved: [] });
+    expect(c.files.has("story-12.json")).toBe(false);
+    expect(buildConsistencyList([minority, anomaly]).items).toHaveLength(1);
+  });
+  it("item 8: a form-only difference in a translation question whose bold term differs waits for the anomaly", async () => {
+    const { deferBoldForms } = await import("../../src/content/reviewCards.js");
+    const d = classifyDiff(
+      {
+        story: 13,
+        part: "story",
+        block: "trans:13-11",
+        unit: 2,
+        ours: "**pengganti** Allah Bangsa itu menyembah. Bagaimana Anda mengungkapkan pengganti Allah yang berarti?",
+        theirs: "**Pengganti Allah**. Bangsa itu menyembah. Bagaimana Anda mengungkapkan pengganti Allah yang berarti?",
+      },
+      conv,
+    );
+    expect(d.rule).toBe("2:form");
+    const cut: Anomaly = { ...anomaly, key: "anomaly|13|trans:13-11|trans-term-cut|eee|fff", story: 13, rule: "trans-term-cut", block: "trans:13-11", blockType: "trans", unitText: d.ours };
+    const [out] = deferBoldForms([d], [cut]);
+    expect(out).toMatchObject({ rule: "2:form-bold-anomaly", by: "anomaly", anomalyKeys: [cut.key] });
+    expect(codeDecisions([out!], [], "2026-11-26")).toEqual([]);
+  });
+  it("item 11: identical cases of several stories make one card; English of a question is that question only", () => {
+    const a = classifyDiff({ story: 12, part: "story", block: "intro", unit: 2, ours: "Ini sama seperrti melintasi laut.", theirs: "Ini sama seperti melintasi laut." }, conv);
+    const b = { ...a, story: 13, key: a.key.replace("case|12|", "case|13|") };
+    const c = buildCards({ diffs: [a, b], anomalies: [], decisions: [], sources, unresolved: [] });
+    const s12 = JSON.parse(c.files.get("story-12.json")!);
+    expect(s12.cases[0].alsoIn).toEqual(["13 intro"]);
+    expect(c.files.has("story-13.json")).toBe(false);
   });
 });

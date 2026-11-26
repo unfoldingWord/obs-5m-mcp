@@ -1052,6 +1052,24 @@ function findMissingHeadings(
   return missing;
 }
 
+/**
+ * T-086 (correction 1, item 9): a reduplication split by «- » in a heading
+ * («Pertanyaan- Pertanyaan», stories 8, 45, 46, 48) is joined. Only heading
+ * lines and only same-root words: «Guru- Meninggalkan» (a dash) is left for review.
+ */
+export function fixHeadingHyphenSpace(md: string): string {
+  return md
+    .split("\n")
+    .map((line) =>
+      /^#{1,9}\s/.test(line)
+        ? line.replace(/(\p{L}+)-\s+(\p{L}+)/gu, (m, a: string, b: string) =>
+            a.toLowerCase() === b.toLowerCase() ? `${a}-${b}` : m,
+          )
+        : line,
+    )
+    .join("\n");
+}
+
 export function convertDocxToObsTfMd(
   options: ConvertDocxOptions,
 ): ConvertDocxResult {
@@ -1089,9 +1107,14 @@ export function convertDocxToObsTfMd(
   }
   return {
     ...converted,
-    storyMarkdown: options.creedalReferenceOwnLine
-      ? splitCreedalReference(converted.storyMarkdown)
-      : converted.storyMarkdown,
+    storyMarkdown: fixHeadingHyphenSpace(
+      options.creedalReferenceOwnLine
+        ? splitCreedalReference(converted.storyMarkdown)
+        : converted.storyMarkdown,
+    ),
+    ...(converted.communityStudyMarkdown
+      ? { communityStudyMarkdown: fixHeadingHyphenSpace(converted.communityStudyMarkdown) }
+      : {}),
     transclusions,
     missingHeadings,
     plainText,

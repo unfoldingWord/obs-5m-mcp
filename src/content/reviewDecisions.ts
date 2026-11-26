@@ -25,7 +25,7 @@
  */
 import { z } from "zod";
 import { segment, type MergeReviewHook, type Unit } from "./bahtrakuMerge.js";
-import { formFeatures, isHeadingUnit, leadingTerm } from "./reviewClassify.js";
+import { formFeatures, isHeadingUnit, isReduplication, leadingTerm, wordTokens } from "./reviewClassify.js";
 import { blockTypeOf, caseKey, fingerprint, keyKind } from "./reviewKeys.js";
 
 /* ------------------------------------------------------------------ */
@@ -190,6 +190,33 @@ function sameStructure(ours: string, text: string): string | null {
   return null;
 }
 
+/** Findings that are about the bold itself: there the edit may move it (and broken asterisks may lose marks). */
+export const BOLD_FIX_RULES = new Set([
+  "trans-term-cut",
+  "trans-term-glued",
+  "trans-term-too-long",
+  "trans-question-bold-period",
+  "trans-no-leading-bold",
+]);
+
+/**
+ * Correction 1, item 1: no decision takes away one of our bolds. The result has
+ * at least as many `**` as ours, and every paragraph that opened with a bold
+ * term still does. A finding about the bold itself may move it (count free);
+ * broken asterisks may also lose marks.
+ */
+export function boldGuard(ours: string, result: string, rule?: string): string | null {
+  if (rule === "asterisks-unbalanced") return null;
+  const opens = (t: string) => t.split(/\n\s*\n/).map((p) => /^\s*(?:>\s*)?(?:[-*+]\s+|\d+\\?\.\s+)?\*\*/.test(p));
+  const before = opens(ours);
+  const after = opens(result);
+  if (before.some((b, i) => b && !after[i])) return "a paragraph loses the bold term it opens with (our bolds are never taken away)";
+  if (rule && BOLD_FIX_RULES.has(rule)) return null;
+  const n = (t: string) => (t.match(/\*\*/g) ?? []).length;
+  if (n(result) < n(ours)) return `fewer bold marks than ours (${n(result)} < ${n(ours)}): our bolds are never taken away`;
+  return null;
+}
+
 export function validateCase(d: ReviewDecision, t: CaseTarget): Validation {
   if (d.decision !== "edit" && d.text != null) return { ok: false, reason: "`text` only with `edit`" };
   if (d.decision === "ours" || d.decision === "human") return { ok: true, text: null };
@@ -198,12 +225,12 @@ export function validateCase(d: ReviewDecision, t: CaseTarget): Validation {
     if (!words(t.theirs).length) return { ok: false, reason: "theirs is empty: it would remove our text (structure)" };
     const text = transplantTheirs(t.ours, t.theirs);
     if (text == null) return { ok: false, reason: "theirs has another line structure than ours" };
-    const s = sameStructure(t.ours, text);
+    const s = sameStructure(t.ours, text) ?? boldGuard(t.ours, text);
     if (s) return { ok: false, reason: s };
     return { ok: true, text };
   }
   const text = d.text!.replace(/\r/g, "");
-  const s = sameStructure(t.ours, text);
+  const s = sameStructure(t.ours, text) ?? boldGuard(t.ours, text);
   if (s) return { ok: false, reason: s };
   const vocab = new Set([...words(t.ours), ...words(t.theirs)]);
   const foreign = [...new Set(words(text).filter((w) => !vocab.has(w)))];
@@ -219,7 +246,7 @@ export function validateAnomaly(d: ReviewDecision, t: AnomalyTarget): Validation
   if (d.decision === "theirs") return { ok: false, reason: "an anomaly has no «theirs»: use edit, ours or human" };
   if (!t.unitText.includes(t.excerpt)) return { ok: false, reason: "the excerpt is no longer in the unit" };
   const text = t.unitText.split(t.excerpt).join(d.text!.replace(/\r/g, ""));
-  const s = sameStructure(t.unitText, text);
+  const s = sameStructure(t.unitText, text) ?? boldGuard(t.unitText, text, t.rule);
   if (s) return { ok: false, reason: s };
   const a = words(t.unitText);
   const b = words(text);
@@ -393,6 +420,32 @@ export interface Targets {
   cases: Map<string, CaseTarget>;
   forms: Set<string>;
   anomalies: Map<string, AnomalyTarget>;
+  /** Group decisions (`group:<name>`), approved only by Abel. */
+  groups?: Set<string>;
+}
+
+export interface GroupItem {
+  /** The anomaly key of the unit. */
+  key: string;
+  excerpt: string;
+  text: string;
+}
+
+/**
+ * Correction 1, item 10: a group (`group:<name>`) applies its listed edits only
+ * when `review-decisions.json` has Abel's `theirs` for it. Off otherwise; an AI
+ * entry is not enough. The edits are applied (in memory) as anomaly edits.
+ */
+export function groupEditDecisions(decisions: ReviewDecision[], groups: Record<string, GroupItem[]>): ReviewDecision[] {
+  const out: ReviewDecision[] = [];
+  for (const [name, items] of Object.entries(groups)) {
+    const ok = decisions.find((d) => d.key === name && d.by === "abel" && d.decision === "theirs");
+    if (!ok) continue;
+    for (const it of items) {
+      out.push({ key: it.key, decision: "edit", text: it.text, excerpt: it.excerpt, reason: `${name} approved by Abel`, by: "abel", date: ok.date });
+    }
+  }
+  return out;
 }
 
 export interface Problem {
@@ -412,6 +465,12 @@ export interface Resolution {
 }
 
 export function validateDecision(d: ReviewDecision, targets: Targets): Validation | null {
+  if (d.key.startsWith("group:")) {
+    if (!(targets.groups ?? new Set()).has(d.key)) return null;
+    if (d.by !== "abel") return { ok: false, reason: "only Abel approves a group decision" };
+    if (d.decision === "edit") return { ok: false, reason: "a group is decided theirs (apply), ours or human" };
+    return { ok: true, text: null };
+  }
   const kind = keyKind(d.key);
   if (kind === "case") {
     const t = targets.cases.get(d.key);
@@ -499,16 +558,34 @@ export function importAnswers(
   const parsed = AnswersSchema.parse(answers);
   const byKey = new Map(existing.map((d) => [d.key, d]));
   const rejected: ImportResult["rejected"] = [];
+  const expand = (key: string): string[] => {
+    // Short keys of the cards: `c|fp(ours)|fp(theirs)`, `a|fp(unit)|fp(excerpt)`
+    const short = /^([ca])\|([0-9a-f]{12}\|[0-9a-f]{12})$/.exec(key);
+    if (short) {
+      const pool = short[1] === "c" ? [...targets.cases.keys()] : [...targets.anomalies.keys()];
+      return pool.filter((k) => k.endsWith(`|${short[2]}`));
+    }
+    const kind = keyKind(key);
+    if (kind === "case" && targets.cases.has(key)) {
+      // Identical differences in other stories or blocks get the same answer
+      const fps = key.split("|").slice(3).join("|");
+      return [...targets.cases.keys()].filter((k) => k.endsWith(`|${fps}`));
+    }
+    if ((kind === "form" && targets.forms.has(key)) || (kind === "anomaly" && targets.anomalies.has(key))) return [key];
+    return [];
+  };
+  const expanded: typeof parsed.answers = [];
   for (const a of parsed.answers) {
-    const kind = keyKind(a.key);
-    const known =
-      (kind === "case" && targets.cases.has(a.key)) ||
-      (kind === "form" && targets.forms.has(a.key)) ||
-      (kind === "anomaly" && targets.anomalies.has(a.key));
-    if (!known) {
-      rejected.push({ key: a.key, reason: "no current card has this key" });
+    if (a.key.startsWith("group:")) {
+      rejected.push({ key: a.key, reason: "group decisions are Abel's (written by him, not imported)" });
       continue;
     }
+    const keys = expand(a.key);
+    if (!keys.length) rejected.push({ key: a.key, reason: "no current card has this key" });
+    for (const k of keys) expanded.push({ ...a, key: k });
+  }
+  for (const a of expanded) {
+    const kind = keyKind(a.key);
     const prev = byKey.get(a.key);
     const prevInvalid = prev && prev.by !== "code" && (() => {
       const v = validateDecision(prev, targets);
@@ -569,6 +646,15 @@ export function createReviewApplier(decisions: ReviewDecision[]): ReviewApplier 
         }
         let text = x.ours;
         const bt = blockTypeOf(x.block);
+        // Correction 1, item 3: a form never touches a difference of words (4:*, 3:hyphen-other)
+        const wo = wordTokens(x.ours);
+        const wt = wordTokens(x.theirs);
+        if (!wo.length || !wt.length || wo.join(" ").replace(/-/g, " ") !== wt.join(" ").replace(/-/g, " ")) return null;
+        const so = new Set(wo);
+        const st = new Set(wt);
+        if ([...wo.filter((w) => w.includes("-") && !st.has(w)), ...wt.filter((w) => w.includes("-") && !so.has(w))].some((w) => !isReduplication(w))) {
+          return null;
+        }
         for (const f of forms) {
           if (!f.key.startsWith(`form|${bt}|`)) continue;
           const [, , feature, pair] = f.key.split("|");
@@ -651,4 +737,43 @@ export function applyAnomalyEdits(
   }
   result.markdown = out.join("\n");
   return result;
+}
+
+/**
+ * Correction 1, item 4: anomaly edits of one part that are already in the
+ * output. An edit counts as applied only in its own unit: undoing the edits
+ * present in a unit of that block must give back the unit the key names.
+ */
+export function appliedAnomalyEditKeys(
+  input: { story: number; part: "story" | "community" | "shared"; markdown: string; name?: string },
+  decisions: ReviewDecision[],
+): string[] {
+  const prefix = `anomaly|${input.story}|`;
+  const edits = decisions.filter((d) => d.key.startsWith(prefix) && d.decision === "edit" && d.text != null && d.excerpt != null);
+  const out: string[] = [];
+  const byUnit = new Map<string, ReviewDecision[]>();
+  for (const d of edits) {
+    const [, , blockKey, , unitFp] = d.key.split("|");
+    if (input.part === "shared" && !blockKey!.startsWith(`shared:${input.name}#`)) continue;
+    const k = `${blockKey}|${unitFp}`;
+    (byUnit.get(k) ?? byUnit.set(k, []).get(k)!).push(d);
+  }
+  const blocks = partBlocks(input.part, input.markdown);
+  for (const [k, ds] of byUnit) {
+    const [blockKey, unitFp] = k.split("|") as [string, string];
+    const bk = input.part === "shared" ? blockKey.replace(/^shared:[^#]*#/, "") : blockKey;
+    const block = blocks.find((b) => b.key === bk);
+    if (!block) continue;
+    for (const u of block.units) {
+      let t = u.text;
+      const present = ds.filter((d) => t.includes(d.text!));
+      if (!present.length) continue;
+      for (const d of present) t = t.split(d.text!).join(d.excerpt!);
+      if (fingerprint(t) === unitFp) {
+        out.push(...present.map((d) => d.key));
+        break;
+      }
+    }
+  }
+  return out.sort();
 }

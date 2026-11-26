@@ -10,7 +10,8 @@
  */
 import { segment, type Block, type Unit } from "./bahtrakuMerge.js";
 import { ANOMALY_RULES, englishToIdHeadings, type Anomaly } from "./reviewAnomalies.js";
-import { REVIEW_RULES, type ClassifiedDiff } from "./reviewClassify.js";
+import { leadingTerm, REVIEW_RULES, type ClassifiedDiff } from "./reviewClassify.js";
+import { BOLD_FIX_RULES } from "./reviewDecisions.js";
 import type { Problem, Resolution, ReviewDecision } from "./reviewDecisions.js";
 import { normalizeForKey } from "./reviewKeys.js";
 
@@ -29,8 +30,14 @@ export const RESPONSE_INSTRUCTIONS = [
     "to every case of the form, in that block type only; `ours` = keep; `human` = ask a person. No `edit`.",
   "ANOMALIES (`anomalies[].findings[]`, something wrong in both versions or made by the converter): `ours` = not an error, keep; " +
     "`edit` with `text` = the corrected `excerpt` (only the excerpt, not the whole unit): at most 2 characters per word and 3 " +
-    "words changed, marks and bold free; for `word-sentence-missing`, `text` = the excerpt with the Word sentence (`source`) " +
+    "words changed, marks free; for `word-sentence-missing`, `text` = the excerpt with the Word sentence (`source`) " +
     "inserted, nothing else; `human` = needs a native speaker. Every anomaly edit is listed for a native speaker.",
+  "BOLD: no answer may take away one of our bolds (`**`): not `theirs`, not an `edit`. A bold may be added. Only a finding " +
+    "about the bold itself (`trans-term-cut`, `trans-term-glued`, `trans-term-too-long`, `trans-question-bold-period`, " +
+    "`trans-no-leading-bold`) may move it, and a paragraph that opens with a bold term keeps one; `asterisks-unbalanced` may " +
+    "fix broken marks. Otherwise the answer is rejected.",
+  "KEYS: answer with the card's `key` as given (short keys `c|…`, `a|…` are fine). A case with `alsoIn` is the same " +
+    "difference in other places: one answer covers them all.",
   "An answer that does not validate comes back once in `retry.json` with the reason; wrong again, it becomes `human` with our text.",
 ].join("\n");
 
@@ -165,10 +172,13 @@ function locate(d: { part: string; block: string; ours: string }, src: StorySour
     const oB = blocks.find((b) => b.key === d.block);
     if (enB) {
       const at = i >= 0 && oB ? oB.units.indexOf(flat[i]!.u) : -1;
+      // Correction 1, item 11: the English of the same unit only (by position when the blocks do not align)
       english =
-        oB && enB.units.length === oB.units.length && at >= 0
-          ? enB.units.slice(at, at + n).map(unitText).join("\n\n")
-          : clip(enB.units.map(unitText).join("\n\n"), 1500);
+        at >= 0 && enB.units[at]
+          ? clip(enB.units.slice(at, at + n).map(unitText).join("\n\n"), 1500)
+          : /^(?:trans|cs)$/.test(d.block.split(":")[0]!)
+            ? null
+            : clip(enB.units.map(unitText).join("\n\n"), 1500);
     }
   }
   if (i < 0) return { ...none, english };
@@ -194,6 +204,58 @@ export interface Cards {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Card key without story, block and rule (they are on the card): `c|fp|fp` or `a|fp|fp`. */
+export function shortKey(key: string): string {
+  const parts = key.split("|");
+  if (parts[0] === "case") return `c|${parts.slice(3).join("|")}`;
+  if (parts[0] === "anomaly") return `a|${parts.slice(4).join("|")}`;
+  return key;
+}
+
+/** Correction 1, item 7: consistency findings go to a list for Abel, not to the AI cards. */
+export const CARD_EXCLUDED_RULES = new Set(["trans-term-close-minority"]);
+
+export function buildConsistencyList(anomalies: Anomaly[]) {
+  return {
+    note:
+      "T-086: term-closing consistency (the term ends with a period or not, unlike the rest of the story). Not an error: " +
+      "for Abel to decide a rule; not sent to the AI.",
+    items: anomalies
+      .filter((a) => CARD_EXCLUDED_RULES.has(a.rule))
+      .map((a) => ({ key: a.key, story: a.story, part: a.part, block: a.block, excerpt: a.excerpt, detail: a.detail })),
+  };
+}
+
+const termWords = (t: string) => {
+  const term = leadingTerm(t);
+  return term ? term.inner.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? "" : "";
+};
+
+/**
+ * Correction 1, item 8: a form-only difference (`2:form`) in a translation
+ * question whose bold term is wrong is not signed `ours` by code: its bold term
+ * covers other words than theirs, or its unit has a bold anomaly. The anomaly
+ * decides it; without one it becomes an AI case.
+ */
+export function deferBoldForms(diffs: ClassifiedDiff[], anomalies: Anomaly[]): ClassifiedDiff[] {
+  const norm = (t: string) => normalizeForKey(t);
+  return diffs.map((d) => {
+    if (d.rule !== "2:form" || d.blockType !== "trans") return d;
+    const paras = d.ours.split(/\n\n+/);
+    const termDiffers = termWords(paras[0] ?? "") !== termWords(d.theirs.split(/\n\n+/)[0] ?? "");
+    const units = new Set(paras.map(norm));
+    const hits = anomalies.filter(
+      (a) => a.story === d.story && a.block === d.block && BOLD_FIX_RULES.has(a.rule) && units.has(norm(a.unitText)),
+    );
+    if (!termDiffers && !hits.length) return d;
+    const { decision: _drop, ...rest } = d;
+    void _drop;
+    return hits.length
+      ? { ...rest, rule: "2:form-bold-anomaly" as const, by: "anomaly" as const, anomalyKeys: hits.map((a) => a.key) }
+      : { ...rest, rule: "2:form-bold-anomaly" as const, by: "ai" as const, anomalyKeys: [] };
+  });
+}
 
 export function buildCards(input: CardsInput): Cards {
   const decided = new Set(input.decisions.filter((d) => d.by !== "code" || d.decision !== "ours").map((d) => d.key));
@@ -236,14 +298,25 @@ export function buildCards(input: CardsInput): Cards {
 
   // Per-story batches
   const stories = new Set<number>([...input.diffs.map((d) => d.story), ...input.anomalies.map((a) => a.story)]);
+  // Identical differences (same texts) anywhere: one card, in the first place, with `alsoIn`
+  const aiCases = input.diffs.filter((d) => d.by === "ai" && d.rule !== "2:form-english" && !decided.has(d.key));
+  const byTexts = new Map<string, ClassifiedDiff[]>();
+  for (const d of aiCases) {
+    const k = shortKey(d.key);
+    const arr = byTexts.get(k) ?? byTexts.set(k, []).get(k)!;
+    if (!arr.some((x) => x.key === d.key)) arr.push(d);
+  }
+  const firstOf = new Set([...byTexts.values()].map((arr) => arr[0]!.key));
   for (const s of [...stories].sort((a, b) => a - b)) {
-    const cases = input.diffs
-      .filter((d) => d.story === s && d.by === "ai" && d.rule !== "2:form-english" && !decided.has(d.key))
+    const cases = aiCases
+      .filter((d) => d.story === s && firstOf.has(d.key))
       .filter((d, i, arr) => arr.findIndex((x) => x.key === d.key) === i)
       .map((d) => {
         const loc = locate(d, input.sources.get(s));
+        const also = byTexts.get(shortKey(d.key))!.slice(1).map((x) => `${x.story} ${x.block}`);
         return {
-          key: d.key,
+          key: shortKey(d.key),
+          ...(also.length ? { alsoIn: also } : {}),
           rule: d.rule,
           part: d.part,
           block: d.block,
@@ -255,7 +328,7 @@ export function buildCards(input: CardsInput): Cards {
           after: loc.after,
         };
       });
-    const pending = input.anomalies.filter((a) => a.story === s && !decided.has(a.key));
+    const pending = input.anomalies.filter((a) => a.story === s && !decided.has(a.key) && !CARD_EXCLUDED_RULES.has(a.rule));
     const byUnit = new Map<string, Anomaly[]>();
     for (const a of pending) {
       const k = `${a.part}\u0000${a.block}\u0000${a.unitText}`;
@@ -269,7 +342,7 @@ export function buildCards(input: CardsInput): Cards {
         text: a.unitText,
         english: a.english ?? null,
         findings: group.map((x) => ({
-          key: x.key,
+          key: shortKey(x.key),
           rule: x.rule,
           excerpt: x.excerpt,
           detail: x.detail,
