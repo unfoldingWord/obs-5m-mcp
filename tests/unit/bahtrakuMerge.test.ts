@@ -513,18 +513,18 @@ describe("correction 1 (T-084 review 1)", () => {
     expect(r.diffs).toEqual([]);
   });
 
-  it("takes their whole translation block in 12-08, 12-10, 12-13 and 12-14 only", () => {
+  it("takes their whole translation block in 12-08, 12-10, 12-13 and 12-14, not elsewhere", () => {
     const o = [["12-13", ["**sangat bersukacita** Orang Israel bersukacita.", "Allah membebaskan mereka. Bagaimana?", "Memuji Allah Orang Israel memuji."]]] as Array<[string, string[]]>;
     const t = [["12-13", ["**Sangat bersukacita**. Orang Israel bersukacita.", "**Membebaskan**. Allah membebaskan mereka. Bagaimana?", "**Memuji Allah**. Orang Israel memuji.", "**Baru**. Satu lagi."]]] as Array<[string, string[]]>;
     const r = mergeBahtrakuStory(ours(12, { trans: o }), theirs(12, { trans: t }), 12);
     expect(r.markdown).toContain("#### 12-13  \n**Sangat bersukacita.** Orang Israel bersukacita.\n\n**Membebaskan.** Allah membebaskan mereka. Bagaimana?\n\n**Memuji Allah.** Orang Israel memuji.\n\n**Baru.** Satu lagi.");
     expect(r.diffs.map((d) => [d.block, d.rule, d.winner])).toEqual([["trans:12-13", "2:translation-12-blocks", "theirs"]]);
     const r5 = mergeBahtrakuStory(
-      ours(12, { trans: [["12-05", o[0]![1]]] }),
-      theirs(12, { trans: [["12-05", t[0]![1]]] }),
+      ours(12, { trans: [["12-06", o[0]![1]]] }),
+      theirs(12, { trans: [["12-06", t[0]![1]]] }),
       12,
     );
-    expect(r5.diffs[0]).toMatchObject({ block: "trans:12-05", rule: "unclassified", winner: "ours" });
+    expect(r5.diffs[0]).toMatchObject({ block: "trans:12-06", rule: "unclassified", winner: "ours" });
   });
 
   it("drops the \\| escape when comparing", () => {
@@ -578,5 +578,15 @@ describe("correction 2 (T-084 review 2)", () => {
     expect(r.markdown).toBe(oursCs);
     // «pertama» is not paired with «kedua»
     expect(r.diffs.some((d) => d.ours.includes("pertama") && d.theirs.includes("kedua") && !d.ours.includes("kedua"))).toBe(false);
+  });
+});
+
+describe("correction 3 (T-084 review 3)", () => {
+  it("takes their whole translation block in 12-05 too", () => {
+    const o = [["12-05", ["**Jangan takut!** Musa berkata.", "Allah akan berperang Musa mengatakan. Bergerak", "Bagaimana Anda mengungkapkan bergerak?"]]] as Array<[string, string[]]>;
+    const t = [["12-05", ["**Janganlah takut!** Musa berkata.", "**Allah akan berperang**. Musa mengatakan.", "**Bergerak menuju Laut Merah**. Bagaimana Anda mengungkapkan bergerak?"]]] as Array<[string, string[]]>;
+    const r = mergeBahtrakuStory(ours(12, { trans: o }), theirs(12, { trans: t }), 12);
+    expect(r.markdown).toContain("#### 12-05  \n**Janganlah takut!** Musa berkata.\n\n**Allah akan berperang.** Musa mengatakan.\n\n**Bergerak menuju Laut Merah.** Bagaimana Anda mengungkapkan bergerak?");
+    expect(r.diffs.map((d) => [d.block, d.rule])).toEqual([["trans:12-05", "2:translation-12-blocks"]]);
   });
 });

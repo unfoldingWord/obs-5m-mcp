@@ -50,3 +50,24 @@ describe.skipIf(!haveInputs)("bahtraku merge run vs versioned report", () => {
     300_000,
   );
 });
+
+describe.skipIf(!existsSync(path.join(CLONE, ".git")))("translation questions of 11 and 12 vs Bahtraku", () => {
+  it("every translation frame of 11 and 12 in the output has Bahtraku's text", async () => {
+    const { normalizeForCompare } = await import("../../src/content/bahtrakuMerge.js");
+    const { sectionFrameLines } = await import("../../src/content/parserBaseline.js");
+    const bundle = JSON.parse(
+      readFileSync(path.join(ROOT, "data", "obs-tf-md", "id", "bundle.json"), "utf8"),
+    ) as { stories: Record<string, string> };
+    const differ: string[] = [];
+    for (const n of [11, 12]) {
+      const ours = sectionFrameLines(bundle.stories[String(n)]!, "translation");
+      const theirs = sectionFrameLines(readFileSync(path.join(CLONE, `obs_story_${n}.md`), "utf8"), "translation");
+      for (const [frame, tl] of theirs) {
+        const ol = ours.get(frame) ?? [];
+        if (JSON.stringify(ol.map(normalizeForCompare)) !== JSON.stringify(tl.map(normalizeForCompare))) differ.push(frame);
+      }
+    }
+    // No rule-3 exception applies to these frames (no <sup>, <u> or `1\.` in them)
+    expect(differ).toEqual([]);
+  });
+});

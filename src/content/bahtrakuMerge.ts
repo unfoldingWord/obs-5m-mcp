@@ -546,8 +546,8 @@ function renderReplacement(u: Unit, text: string, oursLines: string[]): string[]
   return theirLines;
 }
 
-/** Translation frames of story 12 where their whole block is taken (review 1, item 4). */
-const TRANSLATION_BLOCKS_12 = new Set(["trans:12-08", "trans:12-10", "trans:12-13", "trans:12-14"]);
+/** Translation frames of story 12 where their whole block is taken (review 1, item 4; 12-05: review 3). */
+const TRANSLATION_BLOCKS_12 = new Set(["trans:12-05", "trans:12-08", "trans:12-10", "trans:12-13", "trans:12-14"]);
 
 /** Every non-empty line of the units as its own unit (headings stay as they are). */
 function toLineUnits(units: Unit[], src: string[]): Unit[] {
@@ -945,7 +945,7 @@ export function extractTheirCommunityStudy(
 export const MERGE_RULES: Record<string, string> = {
   "1:bold": "Same text: ours kept; their line-start term bold added in a translation question when our line has none (output **term.** text).",
   "2:translation-11-12": "Translation questions of stories 11 and 12: theirs wins (form **term.** text).",
-  "2:translation-12-blocks": "Translation frames 12-08, 12-10, 12-13 and 12-14: their whole block (review 1, item 4).",
+  "2:translation-12-blocks": "Translation frames 12-05, 12-08, 12-10, 12-13 and 12-14: their whole block (review 1, item 4; 12-05 review 3).",
   "2:mengembara-14": "Mengambara → Mengembara in story 14: subtitle and story heading (review 1, item 6).",
   "2:kebutuhan": "kebuAllah → kebutuhan (stories 6 and 19).",
   "2:diskursus": "diskurus → diskursus, case kept (stories 7 and 22–29).",
