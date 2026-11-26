@@ -58,12 +58,33 @@ describe.skipIf(!existsSync(path.join(CLONE, ".git")))("translation questions of
     const bundle = JSON.parse(
       readFileSync(path.join(ROOT, "data", "obs-tf-md", "id", "bundle.json"), "utf8"),
     ) as { stories: Record<string, string> };
+    // Applied review decisions that add text Bahtraku does not have (the plan allows restoring a Word sentence).
+    // 12-11: the AI restored «Air laut kembali menutupi tempat di mana jalan itu berada.» from the Word file.
+    // Compared with that edit undone, the frame must still be Bahtraku's text.
+    const decisions = new Map(
+      (
+        JSON.parse(readFileSync(path.join(ROOT, "data", "obs-tf-md", "id", "review-decisions.json"), "utf8")) as {
+          decisions: Array<{ key: string; decision: string; by: string; text?: string; excerpt?: string }>;
+        }
+      ).decisions.map((d) => [d.key, d]),
+    );
+    const RESTORED: Record<string, string[]> = {
+      "12-11": ["anomaly|12|trans:12-11|word-sentence-missing|a1c2216a4257|251e6a39a3fd"],
+    };
     const differ: string[] = [];
     for (const n of [11, 12]) {
       const ours = sectionFrameLines(bundle.stories[String(n)]!, "translation");
       const theirs = sectionFrameLines(readFileSync(path.join(CLONE, `obs_story_${n}.md`), "utf8"), "translation");
       for (const [frame, tl] of theirs) {
-        const ol = ours.get(frame) ?? [];
+        let ol = ours.get(frame) ?? [];
+        for (const key of RESTORED[frame] ?? []) {
+          const d = decisions.get(key);
+          expect(d?.decision, key).toBe("edit");
+          expect(d?.by, key).toBe("ai");
+          // The edit is in the output, and only it differs
+          expect(ol.some((l) => l.includes(d!.text!)), key).toBe(true);
+          ol = ol.map((l) => l.split(d!.text!).join(d!.excerpt!));
+        }
         if (JSON.stringify(ol.map(normalizeForCompare)) !== JSON.stringify(tl.map(normalizeForCompare))) differ.push(frame);
       }
     }

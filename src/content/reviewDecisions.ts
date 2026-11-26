@@ -145,21 +145,23 @@ function charDistance(a: string, b: string): number {
 /** Anomaly edit cost: substitutions within 2 characters, insert/delete only words of ≤ 2 characters. */
 function anomalyEditCost(a: string[], b: string[]): number {
   const INF = 1e9;
-  let prev = [0];
-  for (let j = 1; j <= b.length; j++) prev[j] = prev[j - 1]! + (b[j - 1]!.length <= 2 ? 1 : INF);
+  const short = (w: string): number => (w.length <= 2 ? 1 : INF);
+  // T[i][j]: cost of turning a[0..i) into b[0..j). Phase 4: splitting one word in two («rumahNya» →
+  // «rumah-Nya», «apapun» → «apa pun») or joining two is one character, so it costs one changed word.
+  const T: number[][] = [[0]];
+  for (let j = 1; j <= b.length; j++) T[0]![j] = T[0]![j - 1]! + short(b[j - 1]!);
   for (let i = 1; i <= a.length; i++) {
-    const cur = [prev[0]! + (a[i - 1]!.length <= 2 ? 1 : INF)];
+    const row: number[] = [T[i - 1]![0]! + short(a[i - 1]!)];
     for (let j = 1; j <= b.length; j++) {
       const sub = a[i - 1] === b[j - 1] ? 0 : charDistance(a[i - 1]!, b[j - 1]!) <= 2 ? 1 : INF;
-      cur[j] = Math.min(
-        prev[j - 1]! + sub,
-        prev[j]! + (a[i - 1]!.length <= 2 ? 1 : INF),
-        cur[j - 1]! + (b[j - 1]!.length <= 2 ? 1 : INF),
-      );
+      let best = Math.min(T[i - 1]![j - 1]! + sub, T[i - 1]![j]! + short(a[i - 1]!), row[j - 1]! + short(b[j - 1]!));
+      if (j >= 2 && a[i - 1] === b[j - 2]! + b[j - 1]!) best = Math.min(best, T[i - 1]![j - 2]! + 1);
+      if (i >= 2 && a[i - 2]! + a[i - 1]! === b[j - 1]) best = Math.min(best, T[i - 2]![j - 1]! + 1);
+      row[j] = best;
     }
-    prev = cur;
+    T[i] = row;
   }
-  return prev[b.length]!;
+  return T[a.length]![b.length]!;
 }
 
 /* ------------------------------------------------------------------ */
@@ -197,6 +199,7 @@ export const BOLD_FIX_RULES = new Set([
   "trans-term-too-long",
   "trans-question-bold-period",
   "trans-no-leading-bold",
+  "trans-repeat-bold-mismatch",
 ]);
 
 /**
@@ -378,6 +381,47 @@ export function transplantBold(ours: string, theirs: string): string | null {
 }
 
 /**
+ * Phase 4: the repeat-bold form is about the term and its repetition in the question. From theirs's layout it
+ * keeps, in each paragraph, the bold that opens it, the first bold after «Bagaimana», and any bold ours already
+ * had there; other bolds of theirs (the term again in the explanation or later in the question) are dropped.
+ */
+function keepTermAndFirstRepeat(out: string, ours: string): string {
+  const oursBolds = (p: string) => new Set([...p.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]!.trim().toLowerCase()));
+  const oParas = ours.split(/(\n\s*\n)/);
+  return out
+    .split(/(\n\s*\n)/)
+    .map((p, i) => {
+      if (/^\n\s*\n$/.test(p)) return p;
+      const had = oursBolds(oParas[i] ?? "");
+      const q = p.search(/\bBagaimana\b/);
+      let firstInQ = true;
+      let moveTo: { from: number; inner: string } | null = null;
+      const kept = p.replace(/\*\*([^*]+)\*\*/g, (m, inner: string, at: number) => {
+        if (at === p.search(/\S/)) return m;
+        if (q >= 0 && at > q && firstInQ) {
+          firstInQ = false;
+          // Theirs bolded a later occurrence: the bold goes to the first one after «Bagaimana» (English convention)
+          const earlier = p.slice(q, at).toLowerCase().indexOf(inner.toLowerCase());
+          if (earlier >= 0) {
+            moveTo = { from: q + earlier, inner };
+            return inner;
+          }
+          return m;
+        }
+        return had.has(inner.trim().toLowerCase()) ? m : inner;
+      });
+      if (!moveTo) return kept;
+      const { inner } = moveTo as { from: number; inner: string };
+      // Looked for again in `kept` (bolds dropped before it shift positions)
+      const kq = kept.search(/\bBagaimana\b/);
+      const from = kept.toLowerCase().indexOf(inner.toLowerCase(), kq);
+      if (kq < 0 || from < 0) return kept;
+      return `${kept.slice(0, from)}**${kept.slice(from, from + inner.length)}**${kept.slice(from + inner.length)}`;
+    })
+    .join("");
+}
+
+/**
  * A form decided `theirs` applied to our text: only that feature changes, only
  * in the form's block type, and only when ours has the form's «from» value.
  * Null when it does not apply or cannot be applied safely. `repeat-bold` takes
@@ -395,7 +439,10 @@ export function applyForm(
   const [from, to] = pair.split(">") as [string, string];
   if (formFeatures(blockType, text, isHeading)[feature] !== from) return null;
   let out: string | null = null;
-  if (feature === "repeat-bold" && to === "bold") out = theirs != null ? transplantBold(text, theirs) : from === "plain" ? boldRepeat(text) : null;
+  if (feature === "repeat-bold" && to === "bold") {
+    const t = theirs != null ? transplantBold(text, theirs) : from === "plain" ? boldRepeat(text) : null;
+    out = t == null ? null : keepTermAndFirstRepeat(t, text);
+  }
   else if (feature === "final-punct") out = setFinal(text, to);
   else if (feature === "term-close") out = setTermClose(text, to);
   else if (feature === "term-case") out = setTermCase(text, to);
@@ -693,30 +740,77 @@ function partBlocks(part: "story" | "community" | "shared", md: string) {
 export function applyAnomalyEdits(
   input: { story: number; part: "story" | "community" | "shared"; markdown: string; name?: string },
   decisions: ReviewDecision[],
-): { markdown: string; applied: string[]; problems: Problem[]; notFound: string[] } {
+  /** Keys review:id lists as obsolete: one that no longer fits was superseded by a later decision (phase 4). */
+  obsolete: ReadonlySet<string> = new Set(),
+): { markdown: string; applied: string[]; problems: Problem[]; notFound: string[]; redundant: string[]; superseded: string[] } {
   const prefix = `anomaly|${input.story}|`;
   const mine = decisions.filter((d) => d.key.startsWith(prefix) && d.decision === "edit" && d.by !== "code");
-  const result = { markdown: input.markdown, applied: [] as string[], problems: [] as Problem[], notFound: [] as string[] };
+  const result = {
+    markdown: input.markdown,
+    applied: [] as string[],
+    problems: [] as Problem[],
+    notFound: [] as string[],
+    redundant: [] as string[],
+    superseded: [] as string[],
+  };
   if (!mine.length) return result;
   const { lines, blocks } = segment(input.markdown);
   const inPart = partBlocks(input.part, input.markdown);
   const replacements = new Map<Unit, string>();
-  for (const d of mine) {
+  // Phase 3, second round: a key may name the unit as another edit left it (the detector ran on the
+  // output). A unit is found by its text before or after the edits already made; passes repeat until
+  // nothing more is found, so the order of the decisions does not matter.
+  type Found = { d: ReviewDecision; unit: Unit; rule: string };
+  let pending = mine;
+  const take = (d: ReviewDecision): Found | null | "skip" => {
     const [, , blockKey, rule, unitFp] = d.key.split("|");
     const bk = input.part === "shared" ? blockKey!.replace(/^shared:[^#]*#/, "") : blockKey!;
-    if (input.part === "shared" && !blockKey!.startsWith(`shared:${input.name}#`)) continue;
+    if (input.part === "shared" && !blockKey!.startsWith(`shared:${input.name}#`)) return "skip";
     const block = inPart.find((b) => b.key === bk);
-    if (!block) continue;
-    const unit = block.units.find((u) => fingerprint(u.text) === unitFp);
-    if (!unit) {
-      result.notFound.push(d.key);
-      continue;
+    if (!block) return "skip";
+    const unit =
+      block.units.find((u) => fingerprint(u.text) === unitFp) ??
+      block.units.find((u) => replacements.has(u) && fingerprint(replacements.get(u)!) === unitFp);
+    return unit ? { d, unit, rule: rule! } : null;
+  };
+  const deferred: Found[] = [];
+  for (let progress = true; progress && pending.length; ) {
+    progress = false;
+    const next: ReviewDecision[] = [];
+    for (const d of pending) {
+      const f = take(d);
+      if (f === "skip") continue;
+      if (f == null) {
+        next.push(d);
+        continue;
+      }
+      progress = true;
+      apply(f, false);
     }
+    pending = next;
+  }
+  result.notFound.push(...pending.map((d) => d.key));
+  // A decision that did not fit is judged again on the unit as all the other edits left it.
+  for (const f of deferred) apply(f, true);
+  function apply({ d, unit, rule }: Found, last: boolean): void {
     const current = replacements.get(unit) ?? unit.text;
     const v = validateAnomaly(d, { key: d.key, rule: rule!, unitText: current, excerpt: d.excerpt ?? "", source: d.source });
+    // Phase 3: another decision on this unit (a sibling finding, the approved group) already gave this text.
+    if (!v.ok && !current.includes(d.excerpt ?? "") && alreadyGiven(unit.text, current, d.excerpt ?? "", d.text ?? "")) {
+      result.redundant.push(d.key);
+      return;
+    }
+    if (!v.ok && !last) {
+      deferred.push({ d, unit, rule });
+      return;
+    }
+    if (!v.ok && obsolete.has(d.key)) {
+      result.superseded.push(d.key);
+      return;
+    }
     if (!v.ok) {
       if ((d.attempt ?? 1) < 2) result.problems.push({ key: d.key, reason: v.reason, attempt: d.attempt ?? 1 });
-      continue;
+      return;
     }
     replacements.set(unit, v.text!);
     result.applied.push(d.key);
@@ -737,6 +831,39 @@ export function applyAnomalyEdits(
   }
   result.markdown = out.join("\n");
   return result;
+}
+
+/**
+ * The words of `text` are already in `unit`, in that order: the same fix was given by another decision,
+ * maybe with the bold or a mark placed differently. Bold marks, punctuation and spacing are ignored.
+ */
+function containsText(unit: string, text: string): boolean {
+  const n = (x: string): string =>
+    x
+      .replace(/\*\*/g, "")
+      .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  return n(text) !== "" && ` ${n(unit)} `.includes(` ${n(text)} `);
+}
+
+/**
+ * Code review: the fix counts as already given only where the excerpt was. The text is looked for with up to 3
+ * words of the original unit on each side of the excerpt. When the excerpt is not in the original unit either,
+ * only a text of 4 words or more counts, so a short fix («apa pun») found in another sentence does not.
+ */
+function alreadyGiven(original: string, current: string, excerpt: string, text: string): boolean {
+  const at = excerpt ? original.indexOf(excerpt) : -1;
+  // A marks-only edit (same words as the excerpt: bold or a period moved) is anchored by the excerpt's own words.
+  const plainWords = (x: string) => (x.toLowerCase().match(WORD_RE) ?? []).join(" ");
+  // Marks are compared too (rev-4: ignoring them took any bold fix as done); only a mark inside or outside the
+  // closing `**` («.**» / «**.») and spacing are tolerated.
+  const withMarks = (x: string) => x.replace(/\s+/g, " ").replace(/([.!?,;:]+)\*\*/g, "**$1").trim();
+  if (plainWords(text) !== "" && plainWords(text) === plainWords(excerpt)) return withMarks(current).includes(withMarks(text));
+  if (at < 0) return text.trim().split(/\s+/).length >= 4 && containsText(current, text);
+  const before = original.slice(0, at).trim().split(/\s+/).filter(Boolean).slice(-3).join(" ");
+  const after = original.slice(at + excerpt.length).trim().split(/\s+/).filter(Boolean).slice(0, 3).join(" ");
+  return containsText(current, `${before} ${text} ${after}`) || (text.trim().split(/\s+/).length >= 4 && containsText(current, text) && containsText(current, `${before} ${text}`));
 }
 
 /**

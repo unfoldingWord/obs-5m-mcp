@@ -275,6 +275,183 @@ describe("T-086 correction 1, item 2: an anomaly edit whose unit is gone", () =>
   });
 });
 
+describe("phase 4: the repeat-bold form takes only the term's bold and its first repetition in the question", () => {
+  const FORM = "form|trans|repeat-bold|plain>bold";
+  it("46-xx: theirs also bolds «pergi» in the explanation; that bold is not taken", () => {
+    const ours = "**Pergi!** Yesus menyuruh Ananias. Bagaimana Anda mengungkapkan Pergi! sebagai perintah agar Ananias pergi kepada Saulus?";
+    const theirs = "**Pergi!** Yesus menyuruh Ananias. Bagaimana Anda mengungkapkan **Pergi**! sebagai perintah agar Ananias **pergi** kepada Saulus?";
+    const out = applyForm(FORM, "trans", ours, false, theirs);
+    expect(out).toBe("**Pergi!** Yesus menyuruh Ananias. Bagaimana Anda mengungkapkan **Pergi**! sebagai perintah agar Ananias pergi kepada Saulus?");
+  });
+  it("46-xx: theirs bolds a later occurrence in the question; the bold goes to the first one", () => {
+    const ours = '**mengutus mereka** Orang percaya mengutus Barnabas. Bagaimana Anda mengekspresikan "mengutus mereka" untuk berarti orang-orang percaya mengutus mereka dalam perjalanan?';
+    const theirs = '**mengutus mereka** Orang percaya mengutus Barnabas. Bagaimana Anda mengekspresikan "mengutus mereka" untuk berarti orang-orang percaya **mengutus mereka** dalam perjalanan?';
+    expect(applyForm(FORM, "trans", ours, false, theirs)).toBe(
+      '**mengutus mereka** Orang percaya mengutus Barnabas. Bagaimana Anda mengekspresikan "**mengutus mereka**" untuk berarti orang-orang percaya mengutus mereka dalam perjalanan?',
+    );
+  });
+  it("a bold theirs puts in the explanation before «Bagaimana» is not taken either", () => {
+    const ours = "**Yesus hidup!** Mereka melihat Yesus hidup. Bagaimana Anda mengungkapkan Yesus hidup! sebagai seruan?";
+    const theirs = "**Yesus hidup!** Mereka melihat **Yesus hidup**. Bagaimana Anda mengungkapkan **Yesus hidup**! sebagai seruan?";
+    expect(applyForm(FORM, "trans", ours, false, theirs)).toBe(
+      "**Yesus hidup!** Mereka melihat Yesus hidup. Bagaimana Anda mengungkapkan **Yesus hidup**! sebagai seruan?",
+    );
+  });
+});
+
+describe("phase 4 (code review): a short fix found elsewhere in the unit is not «already given»", () => {
+  it("a marks-only edit (bold moved) is already given when its words are in the unit with the bold already moved", () => {
+    // 19-03: a case moved the bold before the anomaly edit ran; the fingerprint ignores bold, so the unit still matches
+    const u = "**kemana Allah menuntunnya**. Allah menyuruh Elia pergi.";
+    const md = `---\ntitle: X\n---\n## Pengantar\n${u}\n`;
+    const k = anomalyKey(3, "intro", "trans-term-cut", u, "**kemana** Allah menuntunnya.");
+    const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, [
+      ai(k, "edit", { text: "**kemana Allah menuntunnya.**", excerpt: "**kemana** Allah menuntunnya." }),
+    ]);
+    expect(out.problems).toEqual([]);
+    expect(out.redundant).toEqual([k]);
+  });
+  it("a marks-only edit whose bold is NOT in the unit is not already given (10-01, rev-4)", () => {
+    // The bold «**Tetapi**» in the question comes from an older edit of the same unit, applied later in the run
+    const u = "**Tetapi Firaun tidak mendengarkan**. Penjelasan. Bagaimana Anda mengungkapkan Tetapi Firaun tidak mendengarkan yang berarti itu?";
+    const md = `---\ntitle: X\n---\n## Pengantar\n${u}\n`;
+    const older = ai(anomalyKey(3, "intro", "trans-repeat-not-bold", u, "Bagaimana Anda mengungkapkan Tetapi"), "edit", {
+      text: "Bagaimana Anda mengungkapkan **Tetapi**",
+      excerpt: "Bagaimana Anda mengungkapkan Tetapi",
+    });
+    const exc = "Bagaimana Anda mengungkapkan **Tetapi** Firaun tidak mendengarkan yang berarti itu?";
+    const k = anomalyKey(3, "intro", "trans-repeat-bold-mismatch", u, exc);
+    const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, [
+      ai(k, "edit", { text: "Bagaimana Anda mengungkapkan **Tetapi Firaun tidak mendengarkan** yang berarti itu?", excerpt: exc }),
+      older,
+    ]);
+    expect(out.problems).toEqual([]);
+    expect(out.redundant).toEqual([]);
+    expect(out.markdown).toContain("mengungkapkan **Tetapi Firaun tidak mendengarkan** yang");
+  });
+  it("an obsolete decision (review:id lists it) that no longer fits is superseded, not invalid", () => {
+    const u = "**raja pertama Israel**. Saul. Bagaimana Anda mengungkapkan **raja pertama Israel** sebagai?";
+    const md = `---\ntitle: X\n---\n## Pengantar\n${u}\n`;
+    const k = anomalyKey(3, "intro", "trans-repeat-not-bold", u, "Bagaimana Anda mengungkapkan raja pertama");
+    const d = ai(k, "edit", { text: "Bagaimana Anda mengungkapkan **raja pertama**", excerpt: "Bagaimana Anda mengungkapkan raja pertama" });
+    const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, [d], new Set([k]));
+    expect(out.problems).toEqual([]);
+    expect(out.superseded).toEqual([k]);
+    // without the obsolete list it is still reported
+    expect(applyAnomalyEdits({ story: 3, part: "story", markdown: md }, [d]).problems.map((p) => p.key)).toEqual([k]);
+  });
+  it("«apa pun» present in another sentence does not make the edit redundant", () => {
+    const u = "Mereka boleh makan apa pun. Mereka melakukan apapun yang diminta.";
+    const md = `---\ntitle: X\n---\n## Pengantar\n${u}\n`;
+    const k = anomalyKey(3, "intro", "nonstandard-spelling", u, "melakukan apapun");
+    const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, [
+      ai(k, "edit", { text: "apa pun", excerpt: "apapun yang dimaksud" }),
+    ]);
+    expect(out.notFound).toEqual([]);
+    expect(out.redundant).toEqual([]);
+    expect(out.problems.map((p) => p.key)).toEqual([k]);
+  });
+});
+
+describe("phase 4: splitting or joining a word is one character (plan: ≤ 2 per word)", () => {
+  const t = (u: string, rule: string) => ({ key: "k", rule, unitText: u, excerpt: u });
+  it("«terangNya» → «terang-Nya», «menentangNya» and «hamba-hambaNya» together", () => {
+    const u = "Biarlah terangNya bersinar bagi yang menentangNya dan hamba-hambaNya.";
+    const fixed = "Biarlah terang-Nya bersinar bagi yang menentang-Nya dan hamba-hamba-Nya.";
+    expect(validateAnomaly(ai("k", "edit", { text: fixed }), t(u, "nya-without-hyphen")).ok).toBe(true);
+  });
+  it("«apapun» → «apa pun» and «disini» → «di sini»", () => {
+    const u = "Apapun yang terjadi, tinggallah disini.";
+    expect(validateAnomaly(ai("k", "edit", { text: "Apa pun yang terjadi, tinggallah di sini." }), t(u, "nonstandard-spelling")).ok).toBe(true);
+  });
+  it("still rejected: a doubled word deleted, an English word replaced, a split into other letters", () => {
+    expect(validateAnomaly(ai("k", "edit", { text: "Allah berfirman." }), t("Allah Allah berfirman.", "repeated-word")).ok).toBe(false);
+    expect(validateAnomaly(ai("k", "edit", { text: "(5 menit)" }), t("(5 minutes)", "english-residual")).ok).toBe(false);
+    expect(validateAnomaly(ai("k", "edit", { text: "rumah besar-Nya" }), t("rumahNya", "nya-without-hyphen")).ok).toBe(false);
+  });
+});
+
+describe("phase 3: two decisions with the same fix in one unit", () => {
+  // 05-09: the spelling finding and the question finding share the excerpt and give the same text.
+  const unitText = "Bagaimana Anda mengungkapkan dengan senang hati memepersembahkan untuk mengartikan itu?";
+  const fixed = "Bagaimana Anda mengungkapkan **dengan senang hati mempersembahkan** untuk mengartikan itu?";
+  const md = `---\ntitle: X\n---\n## Pengantar\n${unitText}\n`;
+  const k1 = anomalyKey(3, "intro", "spelling-near-frequent", unitText, unitText);
+  const k2 = anomalyKey(3, "intro", "trans-question-no-bold", unitText, unitText);
+  it("the second is redundant, not invalid: its text is already in the unit", () => {
+    const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, [
+      ai(k1, "edit", { text: fixed, excerpt: unitText }),
+      ai(k2, "edit", { text: fixed, excerpt: unitText }),
+    ]);
+    expect(out.markdown).toContain(fixed);
+    expect(out.problems).toEqual([]);
+    expect(out.applied).toEqual([k1]);
+    expect(out.redundant).toEqual([k2]);
+  });
+  it("also when the other decision placed the bold or the period differently (same words)", () => {
+    // 06-07: a case decision already gave «**Anak sulung... anak bungsu**.»; the anomaly answer wanted the period inside.
+    const u = "**Anak sulung..** anak bungsu. Bayi-bayi itu kembar.";
+    const md2 = `---\ntitle: X\n---\n## Pengantar\n${u}\n`;
+    const ka = anomalyKey(3, "intro", "trans-term-cut", u, "**Anak sulung..** anak bungsu.");
+    const kb = anomalyKey(3, "intro", "punct-vs-word", u, "**Anak sulung..** anak bungsu.");
+    const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md2 }, [
+      ai(ka, "edit", { text: "**Anak sulung... anak bungsu**.", excerpt: "**Anak sulung..** anak bungsu." }),
+      ai(kb, "edit", { text: "**Anak sulung... anak bungsu.**", excerpt: "**Anak sulung..** anak bungsu." }),
+    ]);
+    expect(out.markdown).toContain("**Anak sulung... anak bungsu**. Bayi-bayi");
+    expect(out.problems).toEqual([]);
+    expect(out.redundant).toEqual([kb]);
+  });
+  it("a second edit whose excerpt is gone and whose text is not there stays invalid", () => {
+    const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, [
+      ai(k1, "edit", { text: fixed, excerpt: unitText }),
+      ai(k2, "edit", { text: unitText.replace("itu?", "hal itu?"), excerpt: unitText }),
+    ]);
+    expect(out.problems.map((p) => p.key)).toEqual([k2]);
+    expect(out.redundant).toEqual([]);
+  });
+});
+
+describe("phase 3, second round: a decision keyed on a unit another edit already changed", () => {
+  const first = "Bagaimana anda mengungkapkan setelah itu yang berarti orang-orang disitu menuangkan air?";
+  const afterFirst = "Bagaimana Anda mengungkapkan setelah itu yang berarti orang-orang disitu menuangkan air?";
+  const md = `---\ntitle: X\n---\n## Pengantar\n${first}\n`;
+  const k1 = anomalyKey(3, "intro", "anda-lowercase", first, "Bagaimana anda");
+  // round 2: the detector ran on the output, where the first edit had changed a word of the unit
+  const k2 = anomalyKey(3, "intro", "nonstandard-spelling", afterFirst, "orang-orang disitu menuangkan");
+  const d1 = ai(k1, "edit", { text: "Bagaimana Anda", excerpt: "Bagaimana anda" });
+  const d2 = ai(k2, "edit", { text: "orang-orang di situ menuangkan", excerpt: "orang-orang disitu menuangkan" });
+  it("is applied after the first edit, whatever their order", () => {
+    for (const order of [[d1, d2], [d2, d1]]) {
+      const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, order);
+      expect(out.markdown).toContain("Bagaimana Anda mengungkapkan setelah itu yang berarti orang-orang di situ menuangkan air?");
+      expect(out.problems).toEqual([]);
+      expect(out.notFound).toEqual([]);
+      expect([...out.applied].sort()).toEqual([k1, k2].sort());
+    }
+  });
+  it("an older answer that gave the same fix is redundant once the second-round edit is in, whatever the order", () => {
+    // 19-09: a first-round answer wanted «di situ»; it is only met after the second-round edit runs.
+    const older = ai(k1.replace("anda-lowercase", "nonstandard-spelling"), "edit", {
+      text: "Bagaimana Anda mengungkapkan setelah itu yang berarti orang-orang di situ menuangkan air?",
+      excerpt: "Bagaimana anda mengungkapkan setelah itu yang berarti orang-orang disitu menuangkan air?",
+    });
+    for (const order of [[d1, older, d2], [older, d2, d1], [d2, older, d1]]) {
+      const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, order);
+      expect(out.problems).toEqual([]);
+      expect(out.markdown).toContain("Bagaimana Anda mengungkapkan setelah itu yang berarti orang-orang di situ menuangkan air?");
+    }
+  });
+  it("a key that matches no unit, before or after the edits, is still not found", () => {
+    const k3 = anomalyKey(3, "intro", "nonstandard-spelling", "Teks lain.", "Teks lain.");
+    const out = applyAnomalyEdits({ story: 3, part: "story", markdown: md }, [
+      d1,
+      ai(k3, "edit", { text: "x", excerpt: "Teks lain." }),
+    ]);
+    expect(out.notFound).toEqual([k3]);
+  });
+});
+
 describe("T-086 correction 1, item 3: a form only touches form differences", () => {
   it("not a difference with other words", () => {
     const ours = "**tidur** Ketika. Bagaimana Anda mengungkapkan tidur sebagai cara?";

@@ -113,6 +113,30 @@ describe("translation questions", () => {
     });
     expect(rules(a)).toContain("trans-question-bold-period");
   });
+  it("phase 4: a lowercase «bagaimana» in the explanation is not the question (04-05)", () => {
+    const a = run({
+      markdown: trans(
+        "**Allah menunjukkan kepadanya** Entah bagaimana, Allah menjelaskan. Teks ini tidak menjelaskan bagaimana Allah menunjukkan kepadanya. Bagaimana Anda mengungkapkan bahwa Allah menunjukkan kepadanya berarti itu?",
+      ),
+    });
+    const hits = a.filter((x) => x.rule === "trans-repeat-not-bold");
+    expect(hits.length).toBe(1);
+    expect(hits[0]!.excerpt.startsWith("Bagaimana Anda")).toBe(true);
+  });
+  it("phase 4: the bold repetition runs past the term or stops short of it (40-03, 36-07)", () => {
+    const longer = run({
+      markdown: trans(
+        "**Mereka menggenapi nubuat yang mengatakan**. Para nabi telah meramalkan. Bagaimana Anda mengungkapkan bahwa **mereka menggenapi nubuat yang mengatakan bahwa para** prajurit melakukan itu?",
+      ),
+    });
+    expect(rules(longer)).toContain("trans-repeat-bold-mismatch");
+    const shorter = run({ markdown: trans("**raja pertama Israel**. Saul. Bagaimana Anda mengungkapkan **raja pertama** Israel sebagai?") });
+    expect(rules(shorter)).toContain("trans-repeat-bold-mismatch");
+    const same = run({ markdown: trans("**Pergi!** Yesus. Bagaimana Anda mengungkapkan **pergi** sebagai perintah?") });
+    expect(rules(same)).not.toContain("trans-repeat-bold-mismatch");
+    const reworded = run({ markdown: trans("**aku mengasihi** Dia. Bagaimana Anda mengungkapkan **saya mengasihi** sebagai?") });
+    expect(rules(reworded)).not.toContain("trans-repeat-bold-mismatch");
+  });
 });
 
 describe("marks", () => {
@@ -258,6 +282,11 @@ describe("T-086 correction 1", () => {
     const elsewhere = `${md}\nBangsa Israel bukan lagi budak sekarang.\n`;
     const a = run({ markdown: md, story: 12 }, { wordParagraphs: word, outputWords: outputWordsOf([elsewhere]) });
     expect(a.filter((x) => x.rule === "word-sentence-missing")).toEqual([]);
+  });
+  it("phase 4: our «-Nya», «apa pun», «di sana» fixes do not make a Word sentence look missing", () => {
+    const md = `${STORY_HEAD}## Pengantar\nKita membaca cerita ini bersama hari ini. Allah memanggil umat-Nya ke sana. Apa pun yang terjadi, mereka tinggal di sana bersama-Nya.\n`;
+    const word = ["Kita membaca cerita ini bersama hari ini. Allah memanggil umatNya ke sana. Apapun yang terjadi, mereka tinggal disana bersamaNya."];
+    expect(run({ markdown: md }, { wordParagraphs: word }).filter((x) => x.rule === "word-sentence-missing")).toEqual([]);
   });
   it("item 6: the Word spelling fixes of T-084 apply on both sides", () => {
     const md = `${STORY_HEAD}## Pengantar\nIni adalah pertanyaan diskursus yang penting bagi kita. Kita membaca bersama hari ini.\n`;

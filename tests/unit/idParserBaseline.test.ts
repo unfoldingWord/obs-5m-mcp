@@ -32,8 +32,38 @@ const bundle = JSON.parse(
 const current = new Map<number, ParserFigures>();
 for (let n = 1; n <= 50; n++) current.set(n, parserFigures(bundle.stories[String(n)]!));
 
+/**
+ * Figures further from English than the baseline, accepted one by one (KNOWN, not
+ * fixed). Each is an applied AI bold fix (review-decisions.json) that made a real
+ * term count, in a frame that still has an extra line with a wrong bold over a
+ * "Bagaimana …" question; before the fix the two errors cancelled out. The test
+ * below checks that cause per frame. Remove an entry when that line is fixed.
+ */
+const KNOWN_FURTHER: Record<string, { frames: string[]; decisions: string[] }> = {
+  // 13-05: "**Sebab**" bolded; the spurious "**Bagaimana Anda mengungkapkan bahwa alasan …**"
+  // line stays (case|13|trans:13-05|96957949f40b|6313ac788233 is left for a human).
+  "13 translationTerms: 53 (baseline 52, en 52)": {
+    frames: ["13-05"],
+    decisions: ["anomaly|13|trans:13-05|trans-no-leading-bold|39e524d66053|a36394e47cce"],
+  },
+  // 15-09 / 15-10: leading terms bolded; the "**Bagaimana Anda (akan) mengungkapkan …**" lines stay.
+  "15 translationTerms: 40 (baseline 38, en 38)": {
+    frames: ["15-09", "15-10"],
+    decisions: [
+      "anomaly|15|trans:15-09|trans-no-leading-bold|028ad0930784|028ad0930784",
+      "anomaly|15|trans:15-10|trans-no-leading-bold|3624227314ac|20b068d51a92",
+    ],
+  },
+};
+
+const squashSpaces = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/** Our lines of a translation frame that bold a "Bagaimana …" question as if it were a term. */
+const boldedQuestionLines = (md: string, frame: string) =>
+  (sectionFrameLines(md, "translation").get(frame) ?? []).filter((l) => /^\*\*Bagaimana\b/.test(l));
+
 describe("Indonesian parser figures vs the T-084 baseline", () => {
-  it("no figure is further from English than in the baseline", () => {
+  it("no figure is further from English than in the baseline (except the listed known ones)", () => {
     const worse: string[] = [];
     for (let n = 1; n <= 50; n++) {
       const b = baseline.stories[String(n)]!;
@@ -41,7 +71,31 @@ describe("Indonesian parser figures vs the T-084 baseline", () => {
         worse.push(`${n} ${f}: ${current.get(n)![f]} (baseline ${b.id[f]}, en ${b.en[f]})`);
       }
     }
-    expect(worse).toEqual([]);
+    expect(worse.sort()).toEqual(Object.keys(KNOWN_FURTHER).sort());
+    const decisions = new Map(
+      (
+        JSON.parse(readFileSync(path.join(ROOT, "data/obs-tf-md/id/review-decisions.json"), "utf8")) as {
+          decisions: Array<{ key: string; decision: string; text?: string }>;
+        }
+      ).decisions.map((d) => [d.key, d]),
+    );
+    for (const [where, k] of Object.entries(KNOWN_FURTHER)) {
+      const story = Number(where.split(" ")[0]);
+      const md = bundle.stories[String(story)]!;
+      for (const key of k.decisions) {
+        const d = decisions.get(key);
+        // An applied bold edit whose text is in the output
+        expect(d?.decision, key).toBe("edit");
+        expect(squashSpaces(md).includes(squashSpaces(d!.text!)), key).toBe(true);
+      }
+      // Each frame overshoots English only by its bolded "Bagaimana" question lines
+      const r = baseline.remainingDifferences.find((x) => `${x.story} ${x.field}` === where.split(":")[0])!;
+      expect(r.frames!.map((f) => f.frame), where).toEqual(k.frames);
+      for (const f of r.frames!) {
+        expect(f.id, `${where} ${f.frame}`).toBeGreaterThan(f.en);
+        expect(boldedQuestionLines(md, f.frame).length, `${where} ${f.frame}`).toBe(f.id - f.en);
+      }
+    }
   });
 
   it("reads observation in 30–32, the summary in 32, 33 and 39 and the Bible line in 11–14", () => {
@@ -90,9 +144,12 @@ describe("Indonesian parser figures vs the T-084 baseline", () => {
               ? translationFrameFacts(r.story, md, f.frame, report)
               : observationFrameFacts(r.story, md, f.frame, report);
           expect({ ...f, ...facts }, `${where} ${f.frame}`).toEqual(f);
-          // A gap needs a computed cause: fewer lines, or a cause per frame/line
+          // A gap needs a computed cause: fewer lines, or a cause per frame/line.
+          // More terms than English (see KNOWN_FURTHER): one bolded "Bagaimana" question per extra term.
           const explained =
-            f.idLines < f.enLines || Boolean(f.cause) || (f.unbolded?.length ?? 0) >= f.en - f.id;
+            r.field === "translationTerms" && f.id > f.en
+              ? boldedQuestionLines(md, f.frame).length === f.id - f.en
+              : f.idLines < f.enLines || Boolean(f.cause) || (f.unbolded?.length ?? 0) >= f.en - f.id;
           expect(explained, `${where} ${f.frame}`).toBe(true);
         }
       } else {

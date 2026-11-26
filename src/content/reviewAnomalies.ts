@@ -73,6 +73,7 @@ export const ANOMALY_RULES = {
   "trans-term-close-minority": "The term closes (period or none) unlike the rest of the story.",
   "trans-explanation-lowercase": "The explanation after the term starts in lower case.",
   "trans-question-bold-period": "A bold inside the question ends in a period and the question goes on.",
+  "trans-repeat-bold-mismatch": "The bold repetition in the question covers more or fewer words than the bold term.",
   "asterisks-unbalanced": "Unbalanced `*`/`**` or `**.***`.",
   "quotes-unbalanced": "Unbalanced quotes, a closing quote that opens, or a straight quote among curly ones.",
   "double-space": "Two spaces inside a line.",
@@ -151,6 +152,23 @@ const WORD_FIXES: Record<string, string> = {
   diskurus: "diskursus",
   mengambara: "mengembara",
 };
+
+/**
+ * Phase 4: the spelling fixes of the review split words the Word writes joined («umatNya» → «umat-Nya»,
+ * «apapun» → «apa pun», «disana» → «di sana»). Joined again on both sides, a fixed sentence still matches
+ * its Word sentence.
+ */
+const DI_PLACES = new Set(["sini", "sana", "situ", "atas", "mana"]);
+function joinSplits(ws: string[]): string[] {
+  const out: string[] = [];
+  for (const w of ws) {
+    const prev = out[out.length - 1];
+    if (prev != null && (w === "nya" || (prev === "apa" && w === "pun") || (prev === "di" && DI_PLACES.has(w)))) {
+      out[out.length - 1] = prev + w;
+    } else out.push(w);
+  }
+  return out;
+}
 
 function fixWords(ws: string[]): string[] {
   return ws.map((w) => WORD_FIXES[w] ?? w);
@@ -446,7 +464,7 @@ export function detectAnomalies(part: DetectPart, ctx: DetectContext = {}): Anom
     if (tw.length > limit) {
       add(u, "trans-term-too-long", term.raw, `Term of ${tw.length} words${enTerm ? `; English ${words(enTerm.inner).length}` : ""}.`);
     }
-    const qm = /\bBagaimana\b/i.exec(body);
+    const qm = questionStart(body);
     if (!qm) return;
     const qStart = termEnd + qm.index;
     const qText = text.slice(qStart);
@@ -462,6 +480,14 @@ export function detectAnomalies(part: DetectPart, ctx: DetectContext = {}): Anom
     for (const bm of qBolds) {
       if (/\.\s*$/.test(bm[1]!) && /^\s+\p{Lu}[^?]*\?/u.test(qText.slice(bm.index! + bm[0].length))) {
         add(u, "trans-question-bold-period", qExcerpt, "Bold ending in a period inside the question, text goes on.");
+      }
+    }
+    // Phase 4: the bold repetition runs past the term or stops short of it (same words, other end)
+    if (qBolds.length) {
+      const rw = words(qBolds[0]![1]!);
+      const prefix = (x: string[], y: string[]): boolean => x.length < y.length && x.every((w, k) => w === y[k]);
+      if (prefix(tw, rw) || prefix(rw, tw)) {
+        add(u, "trans-repeat-bold-mismatch", qExcerpt, `Bold repetition «${qBolds[0]![1]!.trim()}» ≠ term «${term.inner.trim()}».`);
       }
     }
     // Term vs repetition (word sequences)
@@ -724,8 +750,8 @@ export function detectAnomalies(part: DetectPart, ctx: DetectContext = {}): Anom
     }
     // Word sentences missing from the output
     {
-      const blob = ` ${ctx.outputWords ?? outputWordsOf([part.markdown])} `;
-      const has = (ws: string[]) => blob.includes(` ${ws.join(" ")} `);
+      const blob = ` ${joinSplits((ctx.outputWords ?? outputWordsOf([part.markdown])).split(" ")).join(" ")} `;
+      const has = (ws: string[]) => blob.includes(` ${joinSplits(ws).join(" ")} `);
       for (const p of ctx.wordParagraphs) {
         const sents = splitSentences(p).map((s) => ({ raw: s, ws: fixWords(words(s)) }));
         const long = sents.filter((s) => s.ws.length >= 4);
@@ -827,13 +853,22 @@ export function splitRepeatBoldSafe(anomalies: Anomaly[]): { safe: SafeRepeat[];
   return { safe, rest };
 }
 
+/**
+ * Phase 4: where the «Bagaimana…» question starts. A capital «Bagaimana» first (04-05: «Entah bagaimana,» in the
+ * explanation is not the question), then «bagaimana Anda/kita/cara» in lower case, as some questions are written.
+ */
+function questionStart(s: string): { index: number; 0: string } | null {
+  const m = /\bBagaimana\b/.exec(s) ?? /\bbagaimana(?=\s+(?:Anda|anda|kita|cara)\b)/.exec(s);
+  return m ? { index: m.index, 0: m[0] } : null;
+}
+
 function safeRepeatFix(a: Anomaly): string | null {
   const term = leadingTerm(a.unitText);
   if (!term) return null;
   const tw = words(term.inner);
   if (!tw.length) return null;
   const start = a.unitText.indexOf(term.raw) + term.raw.length;
-  const q = /\bBagaimana\b/i.exec(a.unitText.slice(start));
+  const q = questionStart(a.unitText.slice(start));
   if (!q) return null;
   const qText = a.unitText.slice(start + q.index);
   if ([...qText.matchAll(new RegExp(wordsRegex(tw).source, "giu"))].length !== 1) return null;

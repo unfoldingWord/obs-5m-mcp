@@ -489,16 +489,27 @@ async function main() {
   const reviewProblems: Problem[] = [];
   const reviewAnomaliesApplied: string[] = [];
   const reviewNotFound: string[] = [];
+  const reviewRedundant: string[] = [];
+  const reviewSuperseded: string[] = [];
+  // Phase 4: keys review:id listed as obsolete (their finding is gone after later decisions)
+  const reviewReportPath = path.join(OUT_DIR, "review-report.json");
+  const reviewObsolete = new Set<string>(
+    existsSync(reviewReportPath)
+      ? ((JSON.parse(readFileSync(reviewReportPath, "utf8")).obsolete ?? []) as Array<{ key: string }>).map((o) => o.key)
+      : [],
+  );
   const applyReviewAnomalies = (
     story: number,
     part: "story" | "community" | "shared",
     markdown: string,
     name?: string,
   ): string => {
-    const r = applyAnomalyEdits({ story, part, markdown, name }, anomalyDecisions);
+    const r = applyAnomalyEdits({ story, part, markdown, name }, anomalyDecisions, reviewObsolete);
     reviewProblems.push(...r.problems);
     reviewAnomaliesApplied.push(...r.applied);
     reviewNotFound.push(...r.notFound);
+    reviewRedundant.push(...r.redundant);
+    reviewSuperseded.push(...r.superseded);
     return r.markdown;
   };
   const mergeByStory: Array<{ story: number; results: StoryMergeResult[] }> = [];
@@ -1160,6 +1171,11 @@ async function main() {
     }
     // Correction 1, item 2: an anomaly edit whose unit is gone is skipped, said and counted
     for (const k of reviewNotFound) console.warn(`  anomaly edit ${k}: its unit is not in the output any more; not applied`);
+    if (reviewRedundant.length) {
+      console.log(`Review decisions already given by another decision on the same unit: ${reviewRedundant.length}`);
+    }
+    for (const k of reviewSuperseded) console.warn(`  anomaly edit ${k}: obsolete in review-report.json and no longer fits; superseded`);
+    if (reviewSuperseded.length) console.log(`Review decisions superseded by later ones: ${reviewSuperseded.length}`);
     const skipped = reviewApplier.skippedForms().length + reviewNotFound.length;
     if (skipped) console.warn(`Review decisions skipped: ${skipped} (ours kept; run npm run review:id)`);
     const problems = [...reviewApplier.problems(), ...reviewProblems];
