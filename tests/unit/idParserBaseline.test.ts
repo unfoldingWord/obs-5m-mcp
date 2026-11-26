@@ -1,11 +1,18 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { textsEqual } from "../../src/content/bahtrakuMerge.js";
+import { parseObsTfStoryMarkdown } from "../../src/content/obsTfParser.js";
 import {
   PARSER_FIGURE_FIELDS,
+  observationFrameFacts,
   parserFigures,
+  reasonFromFacts,
   regressionsVsBaseline,
+  sectionFrameLines,
+  translationFrameFacts,
+  type MergeReportView,
   type ParserFigures,
   type RemainingDiff,
 } from "../../src/content/parserBaseline.js";
@@ -56,4 +63,74 @@ describe("Indonesian parser figures vs the T-084 baseline", () => {
     expect(listed.sort()).toEqual(live.sort());
     for (const r of baseline.remainingDifferences) expect(r.reason.length).toBeGreaterThan(20);
   });
+
+  it("each remaining difference: frames, facts and reason are recomputed from the data", () => {
+    const report = JSON.parse(
+      readFileSync(path.join(ROOT, "data/obs-tf-md/id/bahtraku-merge-report.json"), "utf8"),
+    ) as MergeReportView;
+    for (const r of baseline.remainingDifferences) {
+      const md = bundle.stories[String(r.story)]!;
+      const where = `${r.story} ${r.field}`;
+      if (r.field === "translationTerms" || r.field === "observationQuestions") {
+        const m1 = parseObsTfStoryMarkdown(md).movements[0]!;
+        const idPerFrame = new Map<string, number>(
+          r.field === "translationTerms"
+            ? (m1.translation ?? []).map((f) => [f.frameId, f.terms.length])
+            : (m1.observation ?? []).map((f) => [f.frameId, f.items.length]),
+        );
+        const frames = r.frames ?? [];
+        expect(frames.length, where).toBeGreaterThan(0);
+        // The listed frames explain the whole story gap
+        expect(frames.reduce((n, f) => n + (f.en - f.id), 0), where).toBe(r.en - r.id);
+        for (const f of frames) {
+          expect(idPerFrame.get(f.frame) ?? 0, `${where} ${f.frame}`).toBe(f.id);
+          const facts =
+            r.field === "translationTerms"
+              ? translationFrameFacts(r.story, md, f.frame, report)
+              : observationFrameFacts(r.story, md, f.frame, report);
+          expect({ ...f, ...facts }, `${where} ${f.frame}`).toEqual(f);
+          // A gap needs a computed cause: fewer lines, or a cause per frame/line
+          const explained =
+            f.idLines < f.enLines || Boolean(f.cause) || (f.unbolded?.length ?? 0) >= f.en - f.id;
+          expect(explained, `${where} ${f.frame}`).toBe(true);
+        }
+      } else {
+        expect(r.field, where).toBe("discourse");
+        expect(r.cause, where).toBe("source-count");
+      }
+      expect(r.reason, where).toBe(reasonFromFacts(r));
+    }
+  });
+
+  const CLONE = path.join(ROOT, "data", "incoming-bahtraku");
+  it.skipIf(!existsSync(path.join(CLONE, ".git")))(
+    "what the reasons say about Bahtraku holds in the clone",
+    () => {
+      const theirs = (n: number) => readFileSync(path.join(CLONE, `obs_story_${n}.md`), "utf8");
+      for (const r of baseline.remainingDifferences) {
+        const md = bundle.stories[String(r.story)]!;
+        if (r.field === "discourse") {
+          const count = (s: string) =>
+            [...(s.split(/^###\s+Pertanyaan.*Diskur.*$/im)[1] ?? "").split(/^###\s|^##\s/m)[0]!.matchAll(/^#{4,5}\s+\S/gm)].length;
+          expect(count(theirs(r.story)), `${r.story} discourse`).toBe(count(md));
+          continue;
+        }
+        for (const f of r.frames ?? []) {
+          if (f.cause === "source-count") {
+            const tl = sectionFrameLines(theirs(r.story), "observation").get(f.frame) ?? [];
+            expect(tl.length, `${r.story} ${f.frame}`).toBe(f.idLines);
+          }
+          for (const u of f.unbolded ?? []) {
+            if (u.cause !== "theirs-no-bold") continue;
+            const ours = (sectionFrameLines(md, "translation").get(f.frame) ?? []).find((l) => l.startsWith(u.text))!;
+            const twin = (sectionFrameLines(theirs(r.story), "translation").get(f.frame) ?? []).find((l) =>
+              textsEqual(l, ours),
+            );
+            expect(twin, `${r.story} ${f.frame}: same line in Bahtraku`).toBeDefined();
+            expect(/^\*\*[^*]*\p{L}[^*]*\*\*/u.test(twin!), `${r.story} ${f.frame}: Bahtraku bold`).toBe(false);
+          }
+        }
+      }
+    },
+  );
 });

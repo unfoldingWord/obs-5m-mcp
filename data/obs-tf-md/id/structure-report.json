@@ -1,6 +1,6 @@
 {
   "language": "id",
-  "generatedAt": "2026-11-26T13:20:16.969Z",
+  "generatedAt": "2026-11-26T13:53:18.224Z",
   "source": "docx",
   "stories": [
     {
@@ -46,7 +46,7 @@
         "theologicalCount": 3,
         "journalCount": 3,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 29,
+        "translationTermTotal": 30,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -356,7 +356,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 33,
+        "translationTermTotal": 42,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1595,7 +1595,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 36,
+        "translationTermTotal": 37,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,

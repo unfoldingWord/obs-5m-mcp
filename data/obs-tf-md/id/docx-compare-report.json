@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-26T13:20:16.971Z",
+  "generatedAt": "2026-11-26T13:53:18.226Z",
   "note": "Per-story heading diffs and frame counts: docx vs prior PDF-derived bundle (stories 1–16).",
   "stories": [
     {
@@ -2806,7 +2806,7 @@
         "### Pokok Pikiran Utama",
         "### Ayat Pengakuan Iman",
         "### Rangkuman Metanarasi",
-        "### Cerita Alkitab: Mengambara di Padang Gurun",
+        "### Cerita Alkitab: Mengembara di Padang Gurun",
         "######### 14-01",
         "######### 14-02",
         "######### 14-03",
@@ -2866,6 +2866,7 @@
         "## Refleksi Pribadi: Mengikuti Pengajaran dari Cerita Tersebut"
       ],
       "headingDiffs": [
+        "### Cerita Alkitab: Mengambara di Padang Gurun↔### Cerita Alkitab: Mengembara di Padang Gurun",
         "# Studi Komunitas: Hikmat Ilahi-Hidup dengan Hikmat dari Atas↔## Penafsiran Alkitabiah: Mengamati Detail-detail Cerita",
         "### Bernyanyi (3-5 Menit)↔### Pertanyaan-Pertanyaan Observasi",
         "### Mengucapkan Ayat Pengakuan Iman (3-5 menit)↔#### 14-01  ",

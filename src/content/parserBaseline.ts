@@ -50,7 +50,184 @@ export interface RemainingDiff {
   field: ParserFigureField;
   id: number;
   en: number;
+  /** Per frame (observation / translation): computed facts behind `reason`. */
+  frames?: FrameGap[];
+  /** Whole-story cause (discourse), e.g. `source-count`. */
+  cause?: string;
   reason: string;
+}
+
+export interface GapLine {
+  /** First 60 characters of our line. */
+  text: string;
+  cause: string;
+}
+
+export interface FrameGap {
+  frame: string;
+  id: number;
+  /** English figure for the frame, measured once from en_obs-tf. */
+  en: number;
+  /** Non-empty lines in our frame block. */
+  idLines: number;
+  /** Non-empty lines in the English frame block (measured once). */
+  enLines: number;
+  /** Observation: `glued` (a question shares a line with other text) or `source-count`. */
+  cause?: string;
+  /** Translation: our lines without a line-start bold term, and why. */
+  unbolded?: GapLine[];
+  /** Entries for this frame block in the merge report (any rule or unclassified). */
+  mergeEntries?: number;
+}
+
+/** Non-empty lines per frame id inside the observation or translation section. */
+export function sectionFrameLines(
+  md: string,
+  section: "observation" | "translation",
+): Map<string, string[]> {
+  const start =
+    section === "translation"
+      ? /^###\s+(?:Pertanyaan.*(?:Penerjemahan|terjemahan)|Translation Questions)/i
+      : /^###\s+(?:Pertanyaan.*(?:Observasi|Pengamatan)|Observation Questions)/i;
+  const out = new Map<string, string[]>();
+  let inside = false;
+  let cur: string | null = null;
+  for (const l of md.replace(/\r\n/g, "\n").split("\n")) {
+    if (start.test(l)) {
+      inside = true;
+      continue;
+    }
+    if (!inside) continue;
+    if (/^#{2,3}\s/.test(l) && !/^#{2,3}\s+\d{2}-\d{2}\s*$/.test(l)) break;
+    const m = /^#{3,9}\s+(\d{2}-\d{2})\s*$/.exec(l);
+    if (m) {
+      cur = m[1]!;
+      out.set(cur, []);
+      continue;
+    }
+    if (cur && l.trim() && !/^<!--.*-->$/.test(l.trim())) out.get(cur)!.push(l.trim());
+  }
+  return out;
+}
+
+const LEADING_TERM = /^\*\*[^*]*\p{L}[^*]*\*\*/u;
+
+/** Merge-report pieces read here (see bahtrakuMerge.ts MergeReport). */
+export interface MergeReportView {
+  stories: Record<string, { boldRejected: Array<{ block: string; term: string; reason: string }> }>;
+  theirsWon: Array<{ story: number; block: string; rule: string; ours: string }>;
+  oursKept: Array<{ story: number; block: string; rule: string }>;
+  unclassified: Array<{ story: number; part: string; block: string; ours: string }>;
+}
+
+function squash(s: string): string {
+  return s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Why a translation line of ours has no line-start bold term after the merge,
+ * computed from the merge report. `theirs-no-bold` is what is left: the line
+ * was paired with the same text and Bahtraku has no bold term there either.
+ */
+export function unboldedLineCause(
+  story: number,
+  frame: string,
+  line: string,
+  report: MergeReportView,
+): string {
+  const block = `trans:${frame}`;
+  const l = squash(line);
+  if (report.unclassified.some((u) => u.story === story && u.part === "story" && u.block === block && squash(u.ours).includes(l))) {
+    return "unclassified";
+  }
+  const won = report.theirsWon.find((u) => u.story === story && u.block === block && squash(u.ours).includes(l));
+  if (won) return `rule:${won.rule}`;
+  const kept = report.oursKept.find((u) => u.story === story && u.block === block);
+  if (kept) return `rule:${kept.rule}`;
+  const rej = report.stories[String(story)]?.boldRejected.find((b) => b.block === block && l.startsWith(squash(b.term)));
+  if (rej) return `bold-rejected:${rej.reason}`;
+  return "theirs-no-bold";
+}
+
+/** Computed id side of the per-frame facts (en figures come from the stored baseline). */
+export function mergeEntriesFor(story: number, block: string, report: MergeReportView): number {
+  const hit = (u: { story: number; block: string }) => u.story === story && u.block === block;
+  return (
+    report.unclassified.filter((u) => u.part === "story" && hit(u)).length +
+    report.theirsWon.filter(hit).length +
+    report.oursKept.filter(hit).length
+  );
+}
+
+export function translationFrameFacts(
+  story: number,
+  idMd: string,
+  frame: string,
+  report: MergeReportView,
+): { idLines: number; unbolded: GapLine[]; mergeEntries: number } {
+  const lines = sectionFrameLines(idMd, "translation").get(frame) ?? [];
+  return {
+    idLines: lines.length,
+    mergeEntries: mergeEntriesFor(story, `trans:${frame}`, report),
+    unbolded: lines
+      .filter((l) => !LEADING_TERM.test(l))
+      .map((l) => ({ text: l.slice(0, 60), cause: unboldedLineCause(story, frame, l, report) })),
+  };
+}
+
+/** Observation: does a question share its line with other text in our frame? */
+export function observationFrameFacts(
+  story: number,
+  idMd: string,
+  frame: string,
+  report: MergeReportView,
+): { idLines: number; cause: string; mergeEntries: number } {
+  const lines = sectionFrameLines(idMd, "observation").get(frame) ?? [];
+  const glued = lines.some((l) => /\?\s+\S/.test(l.replace(/\s+$/, "")));
+  return {
+    idLines: lines.length,
+    cause: glued ? "glued" : "source-count",
+    mergeEntries: mergeEntriesFor(story, `obs:${frame}`, report),
+  };
+}
+
+const CAUSE_TEXT: Record<string, string> = {
+  unclassified: "diferencia no clasificada con Bahtraku (queda la nuestra)",
+  "theirs-no-bold": "Bahtraku tampoco tiene negrita al inicio",
+  glued: "una pregunta comparte línea con otro texto",
+  "source-count": "ninguna pregunta pegada a otro texto en nuestra salida; Bahtraku tiene las mismas líneas",
+};
+
+function causeText(c: string): string {
+  if (c.startsWith("rule:")) return `regla ${c.slice(5)}`;
+  if (c.startsWith("bold-rejected:")) return `negrita de Bahtraku rechazada (${c.slice(14)})`;
+  return CAUSE_TEXT[c] ?? c;
+}
+
+/** Reason text written from the computed facts (so it cannot drift from them). */
+export function reasonFromFacts(r: Pick<RemainingDiff, "story" | "field" | "frames" | "cause">): string {
+  if (r.field === "discourse") {
+    return r.cause === "source-count"
+      ? "Nuestra salida y Bahtraku tienen el mismo número de preguntas de discurso; el inglés otro. Diferencia de la fuente."
+      : `Causa: ${r.cause}`;
+  }
+  const parts = (r.frames ?? []).map((f) => {
+    const bits: string[] = [];
+    if (f.idLines < f.enLines) bits.push(`${f.idLines} líneas frente a ${f.enLines} en inglés`);
+    if (f.cause) bits.push(r.story >= 48 && f.cause === "glued" ? "preguntas y respuestas fundidas como en el Word (regla 3)" : causeText(f.cause));
+    const byCause = new Map<string, number>();
+    for (const u of f.unbolded ?? []) byCause.set(u.cause, (byCause.get(u.cause) ?? 0) + 1);
+    for (const [c, n] of byCause) bits.push(`${n} línea(s) sin negrita al inicio: ${causeText(c)}`);
+    if (f.mergeEntries != null) {
+      bits.push(
+        f.mergeEntries
+          ? `la fusión lista ${f.mergeEntries} diferencia(s) con Bahtraku en este cuadro`
+          : "sin diferencias con Bahtraku en este cuadro",
+      );
+    }
+    return `${f.frame} (${f.id}/${f.en}: ${bits.join("; ") || "sin causa calculada"})`;
+  });
+  return parts.join(", ") + ".";
 }
 
 /**
