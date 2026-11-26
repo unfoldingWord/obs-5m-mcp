@@ -9,9 +9,9 @@ data/incoming/**
 !data/incoming/.gitkeep
 data/incoming-docx/**
 !data/incoming-docx/.gitkeep
-# Clone of https://git.door43.org/bahtraku/id_obs_tf at 1992881 (T-084 merge input; data only)
-data/incoming-bahtraku/**
-!data/incoming-bahtraku/.gitkeep
+# Clone of https://git.door43.org/bahtraku/id_obs_tf at 1992881 (T-084 merge input; data only).
+# Whole folder: it is a git clone, so a tracked .gitkeep inside it is not possible.
+data/incoming-bahtraku/
 data/indonesian-text/*.txt
 data/indonesian-text-sample*.txt
 # Per-story MD files are regenerated; keep bundle + report for Workers/runtime
