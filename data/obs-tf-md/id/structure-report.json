@@ -1,6 +1,6 @@
 {
   "language": "id",
-  "generatedAt": "2026-11-26T14:14:55.408Z",
+  "generatedAt": "2026-11-26T14:23:42.326Z",
   "source": "docx",
   "stories": [
     {
@@ -356,7 +356,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 40,
+        "translationTermTotal": 42,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
