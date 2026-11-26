@@ -1,6 +1,6 @@
 {
   "language": "id",
-  "generatedAt": "2026-11-26T20:38:35.665Z",
+  "generatedAt": "2026-11-26T23:53:25.733Z",
   "source": "docx",
   "stories": [
     {
@@ -139,7 +139,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 24,
+        "translationTermTotal": 23,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -170,7 +170,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 20,
+        "translationTermTotal": 19,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -232,7 +232,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 45,
+        "translationTermTotal": 38,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -263,7 +263,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 41,
+        "translationTermTotal": 29,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -294,7 +294,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 29,
+        "translationTermTotal": 21,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -387,7 +387,7 @@
         "theologicalCount": 4,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 52,
+        "translationTermTotal": 53,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -418,7 +418,7 @@
         "theologicalCount": 3,
         "journalCount": 0,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 44,
+        "translationTermTotal": 43,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -465,7 +465,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 38,
+        "translationTermTotal": 40,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -496,7 +496,7 @@
         "theologicalCount": 4,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 55,
+        "translationTermTotal": 52,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -527,7 +527,7 @@
         "theologicalCount": 4,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 38,
+        "translationTermTotal": 36,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -558,7 +558,7 @@
         "theologicalCount": 4,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 22,
+        "translationTermTotal": 24,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -589,7 +589,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 58,
+        "translationTermTotal": 55,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -620,7 +620,7 @@
         "theologicalCount": 3,
         "journalCount": 3,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 39,
+        "translationTermTotal": 38,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -651,7 +651,7 @@
         "theologicalCount": 4,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 37,
+        "translationTermTotal": 33,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -746,7 +746,7 @@
         "theologicalCount": 4,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 30,
+        "translationTermTotal": 31,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1223,7 +1223,7 @@
         "theologicalCount": 3,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 39,
+        "translationTermTotal": 41,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1254,7 +1254,7 @@
         "theologicalCount": 3,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 35,
+        "translationTermTotal": 32,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1285,7 +1285,7 @@
         "theologicalCount": 3,
         "journalCount": 5,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 20,
+        "translationTermTotal": 22,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1347,7 +1347,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 26,
+        "translationTermTotal": 27,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1378,7 +1378,7 @@
         "theologicalCount": 4,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 29,
+        "translationTermTotal": 27,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1409,7 +1409,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 19,
+        "translationTermTotal": 17,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1471,7 +1471,7 @@
         "theologicalCount": 2,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 24,
+        "translationTermTotal": 25,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1502,7 +1502,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 28,
+        "translationTermTotal": 27,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1533,7 +1533,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 30,
+        "translationTermTotal": 28,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1564,7 +1564,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 28,
+        "translationTermTotal": 24,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
@@ -1595,7 +1595,7 @@
         "theologicalCount": 3,
         "journalCount": 4,
         "hasInlineCommunityStudy": false,
-        "translationTermTotal": 37,
+        "translationTermTotal": 38,
         "skeleton": {
           "hasBiblicalInterpretation": true,
           "hasTheologicalDialogue": true,
