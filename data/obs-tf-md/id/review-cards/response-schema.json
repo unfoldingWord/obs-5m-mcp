@@ -1,0 +1,46 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "T-086 hybrid review answers",
+ "description": "Answer every card of the batch with one item of `answers`: its `key`, a `decision` and a short `reason` (English or Spanish).\nGeneral rule: by default ours (the team's Word) wins. Never change style: style, synonyms and different wording stay ours.\nCASES (`cases[]`, a difference between ours and Bahtraku's text): `theirs` only when Bahtraku fixes an evident error of ours (typo, a word missing or extra that breaks the sentence, text cut or glued). Style, synonym or other wording: `ours`. Not sure: `human`. `edit` (with `text`) when the right text mixes both: `text` is the whole new unit, in the same form as `ours` (same lines and line marks), every word taken from ours or theirs, at most 3 words changed from ours.\nFORMS (`forms.json`): one decision for the whole block type: `theirs` = the code applies theirs's value of that feature to every case of the form, in that block type only; `ours` = keep; `human` = ask a person. No `edit`.\nANOMALIES (`anomalies[].findings[]`, something wrong in both versions or made by the converter): `ours` = not an error, keep; `edit` with `text` = the corrected `excerpt` (only the excerpt, not the whole unit): at most 2 characters per word and 3 words changed, marks and bold free; for `word-sentence-missing`, `text` = the excerpt with the Word sentence (`source`) inserted, nothing else; `human` = needs a native speaker. Every anomaly edit is listed for a native speaker.\nAn answer that does not validate comes back once in `retry.json` with the reason; wrong again, it becomes `human` with our text.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "answers"
+ ],
+ "properties": {
+  "answers": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "key",
+     "decision",
+     "reason"
+    ],
+    "properties": {
+     "key": {
+      "type": "string",
+      "description": "The card's key, unchanged."
+     },
+     "decision": {
+      "enum": [
+       "ours",
+       "theirs",
+       "edit",
+       "human"
+      ]
+     },
+     "text": {
+      "type": "string",
+      "description": "Only with `edit` (required then)."
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "story": 29,
+ "note": "Cards for the AI; answer with response-schema.json. Anomalies are grouped by unit (`text`).",
+ "cases": [
+  {"key":"case|29|m2|13fcdb925e3d|2d258c82afdb","rule":"4:words","part":"story","block":"m2","blockType":"m2","ours":"Percakapan Teologis: Membahas makna dari cerita tersebut","theirs":"Dialog Teologis: Membahas Makna dari Cerita tersebut","english":"## Dialog Teologis: Discussing the Meaning of the Story","before":"**Mengampuni saudaramu dengan segenap hatimu.** Di sini, hati mewakili batin seseorang. Yesus mengajarkan bahwa hamba-hamba-Nya harus dengan tulus dan jujur mengampuni orang lain atas hutang/kesalahan yang mereka lakukan. Jika mereka tidak mengampuni orang lain dengan cara ini, Allah akan menghukum mereka dengan cara yang sama seperti raja menghukum hamba yang tidak mau mengampuni. Bagaimana Anda mengungkapkan **mengampuni saudaramu dengan segenap hatimu**, yang berarti dengan tulus memaafkan or…","after":"Ambil waktu untuk menggali makna dari cerita ini bersama-sama dalam sebuah komunitas. Gunakan pembahasan berikut ini sebagai sarana untuk memahami kebenaran yang diajarkan dalam cerita tersebut."}
+ ],
+ "anomalies": []
+}
