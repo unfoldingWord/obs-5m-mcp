@@ -1,5 +1,5 @@
 /**
- * Build a Door43-ready OBS Theological Formation repo tree from converted PDF markdown.
+ * Build a Door43-ready OBS Theological Formation repo tree from the converted Indonesian markdown (data/obs-tf-md/id).
  *
  * Prerequisites:
  *   npm run ingest:id -- --text-only
@@ -10,10 +10,17 @@
  *   npm run export:dcs -- --convert # run convert:id first
  *   npm run export:dcs -- --out=./tmp/id_obs_tf
  *   npm run export:dcs -- --lang=id --repo-name=id_obs_tf
+ *   npm run export:dcs -- --force --base=<clone of unfoldingWord/id_obs-tf>
+ *
+ * With --base, the tree is meant to be copied over that repo: its
+ * manifest.yaml is kept and only description, issued, modified and version
+ * change; its LICENSE.md and .gitignore are copied; EXPORT_META.json is not
+ * written. Without --base the manifest is built with the same fields
+ * (identifier 'obs-tf', as on Door43 since 31 Oct).
  *
  * Then create an empty Door43 repo and push this folder:
  *   cd exports/id_obs_tf
- *   git init && git add . && git commit -m "Initial id_obs_tf from Indonesian PDFs"
+ *   git init && git add . && git commit -m "Initial id_obs_tf"
  *   # add Door43 remote and push (see README in the export)
  */
 
@@ -52,7 +59,7 @@ const LANG_META: Record<
     description:
       "Open Bible Stories + Theological Formation (Five Movements) in Indonesian. " +
       "Converted from the Indonesian Five Movements Word documents (all 50 stories) into en_obs-tf-compatible markdown " +
-      "for Door43. Earlier drafts of stories 1–16 came from the Indonesian PDFs (unfoldingWord/bt-servant-engine#215). License CC BY-SA 4.0.",
+      "for Door43, with text improvements merged from bahtraku/id_obs_tf (commit 1992881). License CC BY-SA 4.0.",
     relation: ["id/obs", "en/obs"],
   },
 };
@@ -90,7 +97,7 @@ dublin_core:
   creator: 'unfoldingWord'
   description: '${meta.description.replace(/'/g, "''")}${storiesNote.replace(/'/g, "''")}'
   format: 'text/markdown'
-  identifier: 'obs'
+  identifier: 'obs-tf'
   issued: '${date}'
   language:
     direction: '${meta.direction}'
@@ -129,6 +136,29 @@ projects:
     title: '${meta.title.replace(/'/g, "''")}'
     versification:
 `;
+}
+
+/**
+ * Keep an existing repo's manifest.yaml and change only what this export has a
+ * reason to change: description, issued/modified (this release) and version.
+ * Fails if one of those keys is missing, so nothing is changed silently.
+ */
+function patchBaseManifest(
+  baseYaml: string,
+  options: { description: string; date: string; version: string },
+): string {
+  const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  let out = baseYaml;
+  const set = (key: string, value: string) => {
+    const re = new RegExp(`^(  ${key}:)[^\\n]*$`, "m");
+    if (!re.test(out)) throw new Error(`Base manifest has no dublin_core ${key}`);
+    out = out.replace(re, (_m, k: string) => `${k} ${q(value)}`);
+  };
+  set("description", options.description);
+  set("issued", options.date);
+  set("modified", options.date);
+  set("version", options.version);
+  return out;
 }
 
 /** Normalize story frontmatter toward en_obs-tf (drop converter-only keys). */
@@ -179,7 +209,7 @@ ${meta.title}
 
 Resource Container (rc0.2) for **OBS Theological Formation**, language \`${options.language}\`.
 
-Generated from Indonesian Five Movements Word documents by [obs-5m-mcp](https://github.com/unfoldingWord/obs-5m-mcp) (\`npm run export:dcs\`).
+Generated from the Indonesian Five Movements Word documents by [obs-5m-mcp](https://github.com/unfoldingWord/obs-5m-mcp) (\`npm run export:dcs\`), with text improvements merged from [bahtraku/id_obs_tf](https://git.door43.org/bahtraku/id_obs_tf) (commit \`1992881\`).
 
 ## Contents
 
@@ -218,12 +248,14 @@ curl -s "https://git.door43.org/api/v1/catalog/search?topic=tc-ready&stage=prod&
 ## Source
 
 - English structure reference: \`unfoldingWord/en_obs-tf\`
-- Indonesian Word source: Drive folder «71.22 5mOBS Indonesian» (all 50 stories); earlier drafts of stories 1–16: [bt-servant-engine#215](https://github.com/unfoldingWord/bt-servant-engine/issues/215) PDFs
+- Indonesian Word source: Drive folder «71.22 5mOBS Indonesian» (all 50 stories)
+- Text improvements: [bahtraku/id_obs_tf](https://git.door43.org/bahtraku/id_obs_tf) at commit \`1992881\` (rules and per-story report: \`data/obs-tf-md/id/bahtraku-merge-report.json\` in obs-5m-mcp)
 - Local export path: \`${options.outDir}\`
 
 ## Notes
 
 - Checking level is set to \`1\` (converted draft). Raise after human review.
+- Lines marked \`<!-- Diterjemahkan oleh AI … -->\` (unit headers, story 47 theological questions) were translated by AI and need review by a native speaker.
 - All 50 stories are included when \`data/obs-tf-md/id/\` has been converted from the Word pack.
 - Community Study matches English \`en_obs-tf\`: \`![[obs-devotionals-unit-N#Studi Komunitas: …]]\` with content in \`transclusions/obs-devotionals-unit-N.md\`.
 - Shared movements/conclusion match English \`en_obs-tf\`: \`![[movement_2_drafting]]\`, \`![[movement_3_checking]]\`, \`![[movement_4]]\`, \`![[movement_5]]\`, \`![[conclusion]]\`.
@@ -264,7 +296,13 @@ async function main() {
   }
 
   const repoName = argValue("--repo-name") || meta.repoName;
-  const version = argValue("--version") || "0.1.0";
+  const version = argValue("--version") || "0.2.0";
+  const baseArg = argValue("--base");
+  const baseDir = baseArg ? path.resolve(ROOT, baseArg) : null;
+  if (baseDir && !(await pathExists(path.join(baseDir, "manifest.yaml")))) {
+    console.error(`--base=${baseArg}: no manifest.yaml there`);
+    process.exit(1);
+  }
   const outDir = path.resolve(
     ROOT,
     argValue("--out") || path.join("exports", repoName),
@@ -337,17 +375,39 @@ async function main() {
     }
   }
 
-  await writeFile(
-    path.join(outDir, "manifest.yaml"),
-    buildManifest({
-      language,
-      version,
-      storyCount: storyNums.length,
-      storyNums,
-    }),
-    "utf8",
-  );
-  await writeFile(path.join(outDir, "LICENSE.md"), buildLicense(), "utf8");
+  if (baseDir) {
+    const storiesNote =
+      storyNums.length < 50
+        ? ` Currently includes stories ${storyNums[0]}–${storyNums[storyNums.length - 1]} (${storyNums.length} of 50).`
+        : "";
+    await writeFile(
+      path.join(outDir, "manifest.yaml"),
+      patchBaseManifest(await readFile(path.join(baseDir, "manifest.yaml"), "utf8"), {
+        description: meta.description + storiesNote,
+        date: todayIsoDate(),
+        version,
+      }),
+      "utf8",
+    );
+    // Their LICENSE.md and .gitignore are kept as they are
+    for (const f of ["LICENSE.md", ".gitignore"]) {
+      if (await pathExists(path.join(baseDir, f))) {
+        await cp(path.join(baseDir, f), path.join(outDir, f));
+      }
+    }
+  } else {
+    await writeFile(
+      path.join(outDir, "manifest.yaml"),
+      buildManifest({
+        language,
+        version,
+        storyCount: storyNums.length,
+        storyNums,
+      }),
+      "utf8",
+    );
+    await writeFile(path.join(outDir, "LICENSE.md"), buildLicense(), "utf8");
+  }
   await writeFile(
     path.join(outDir, "README.md"),
     buildExportReadme({
@@ -358,14 +418,16 @@ async function main() {
     }),
     "utf8",
   );
-  await writeFile(
-    path.join(outDir, ".gitignore"),
-    ".DS_Store\n*.log\n.idea/\n.vscode/\n",
-    "utf8",
-  );
+  if (!baseDir) {
+    await writeFile(
+      path.join(outDir, ".gitignore"),
+      ".DS_Store\n*.log\n.idea/\n.vscode/\n",
+      "utf8",
+    );
+  }
 
-  // Manifest of what was exported (for humans / CI)
-  await writeFile(
+  // Manifest of what was exported (for humans / CI); not part of the Door43 repo
+  if (!baseDir) await writeFile(
     path.join(outDir, "EXPORT_META.json"),
     JSON.stringify(
       {
