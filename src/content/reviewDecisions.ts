@@ -43,6 +43,8 @@ const DecisionSchema = z
     attempt: z.number().int().min(1).max(2).optional(),
     excerpt: z.string().optional(),
     source: z.string().optional(),
+    /** Native review (27 nov): validated with the native limits (see `validateNativeWords`). Still by the AI. */
+    review: z.literal("native").optional(),
   })
   .strict()
   .refine((d) => (d.decision === "edit") === (d.text != null), {
@@ -220,9 +222,124 @@ export function boldGuard(ours: string, result: string, rule?: string): string |
   return null;
 }
 
+/* ------------------------------------------------------------------ */
+/* Native review (Abel, 27 nov)                                        */
+/* ------------------------------------------------------------------ */
+
+/** English words left in the Indonesian text and their fix (the only new words a native edit may bring). */
+export const NATIVE_GLOSSARY: Record<string, string> = { minutes: "menit", minute: "menit" };
+/** Rules where a native edit may split or join lines (glued question and answer, prayer lines, a fix outside the cards). */
+export const NATIVE_STRUCTURE_RULES = new Set(["qa-glued", "quote-lines-vs-english", "native-fix"]);
+const NATIVE_MAX = 6;
+
+/**
+ * Native word check: at most 6 changed words. A word may be deleted (a doubled word), replaced by a word within 3
+ * characters, by its glossary fix, or by a word of the vocabulary (our unit, theirs, the Word sentence); a word may
+ * be inserted only from the vocabulary; splitting or joining a word costs one.
+ */
+export function nativeWordCost(a: string[], b: string[], vocab: Set<string>): number {
+  const INF = 1e9;
+  const ins = (w: string) => (vocab.has(w) ? 1 : INF);
+  const T: number[][] = [[0]];
+  for (let j = 1; j <= b.length; j++) T[0]![j] = T[0]![j - 1]! + ins(b[j - 1]!);
+  for (let i = 1; i <= a.length; i++) {
+    const row: number[] = [T[i - 1]![0]! + 1];
+    for (let j = 1; j <= b.length; j++) {
+      const x = a[i - 1]!;
+      const y = b[j - 1]!;
+      const sub = x === y ? 0 : NATIVE_GLOSSARY[x] === y || vocab.has(y) || charDistance(x, y) <= 3 ? 1 : INF;
+      let best = Math.min(T[i - 1]![j - 1]! + sub, T[i - 1]![j]! + 1, row[j - 1]! + ins(y));
+      if (j >= 2 && x === b[j - 2]! + y) best = Math.min(best, T[i - 1]![j - 2]! + 1);
+      if (i >= 2 && a[i - 2]! + x === y) best = Math.min(best, T[i - 2]![j - 1]! + 1);
+      row[j] = best;
+    }
+    T[i] = row;
+  }
+  return T[a.length]![b.length]!;
+}
+
+/** Structure for a native edit: same lines and marks, or (structure rules) extra plain lines and no new heading. */
+function nativeStructure(ours: string, text: string, rule: string): string | null {
+  if (!NATIVE_STRUCTURE_RULES.has(rule)) return sameStructure(ours, text);
+  if (comments(ours).join("\n") !== comments(text).join("\n")) return "an AI comment (<!-- … -->) is lost or changed";
+  // Code review: a line mark (quote, list, heading) may be repeated by a split, never lost
+  const count = (s: string) => {
+    const c = new Map<string, number>();
+    for (const m of structureSignature(s).split("|")) if (m && m !== "p") c.set(m, (c.get(m) ?? 0) + 1);
+    return c;
+  };
+  const cb = count(ours);
+  const ca = count(text);
+  const lost = [...cb].filter(([m, n]) => (ca.get(m) ?? 0) < n).map(([m]) => m);
+  if (lost.length) return `line marks lost («${lost.join("», «")}»): a native edit may only split or join lines`;
+  const marks = (s: string) => new Set(structureSignature(s).split("|"));
+  const before = marks(ours);
+  // A blank line (two paragraphs out of two glued notes) only where notes or Q/A are glued, not in a quoted prayer
+  const blankOk = rule === "native-fix" || rule === "qa-glued";
+  const added = [...marks(text)].filter((m) => !before.has(m) && m !== "p" && !(blankOk && m === ""));
+  if (added.length) return `new line marks («${added.join("», «")}»): a native edit may only split or join plain lines`;
+  // Lines with text (blank separators between question/answer pairs do not count)
+  const lineCount = (s: string) => s.replace(/\r/g, "").split("\n").filter((l) => l.trim()).length;
+  const nb = lineCount(text);
+  const na = lineCount(ours);
+  if (Math.abs(nb - na) > 12) return `too many lines added or removed (${na} → ${nb})`;
+  return null;
+}
+
+/**
+ * Observation block, as in English: «question  ⏎ answer», pairs separated by a blank line. A question line followed
+ * by its answer ends with two spaces; a question right after an answer line gets a blank line before it.
+ */
+function observationLineBreaks(text: string): string {
+  // The format check of English: a line that opens a paragraph ends with two spaces; a line inside one, with none.
+  // A question may end in a closing quote («…?”»).
+  // Code review: only plain lines (no quote, list or heading mark) are touched.
+  const isQ = (l: string) => /\?[”"’»)]*\s*$/.test(l);
+  const plain = (l: string) => prefixClass(l) === "p";
+  const out: string[] = [];
+  for (const raw of text.split("\n")) {
+    const l = plain(raw) ? raw.replace(/\s+$/, "") : raw;
+    const prev = out[out.length - 1];
+    if (plain(l) && isQ(l) && prev != null && plain(prev) && !isQ(prev)) out.push("");
+    out.push(l);
+  }
+  return out
+    .map((l, i) => (plain(l) && (i === 0 || !out[i - 1]!.trim()) ? `${l}  ` : l))
+    .join("\n");
+}
+
+function validateNativeAnomaly(d: ReviewDecision, t: AnomalyTarget): Validation {
+  if (!t.unitText.includes(t.excerpt)) return { ok: false, reason: "the excerpt is no longer in the unit" };
+  // Code review: the cost is measured on one excerpt, so it must be replaced in one place only
+  const times = t.unitText.split(t.excerpt).length - 1;
+  if (times > 1) return { ok: false, reason: `the excerpt appears ${times} times in the unit: give a longer one` };
+  const replacement = d.text!.replace(/\r/g, "");
+  let text = t.unitText.split(t.excerpt).join(replacement);
+  // On the whole unit: the answer of a split question may lie after the excerpt (32-04)
+  if (/\|obs:/.test(t.key) && replacement.includes("\n")) text = observationLineBreaks(text);
+  const s = nativeStructure(t.unitText, text, t.rule) ?? boldGuard(t.unitText, text, t.rule);
+  if (s) return { ok: false, reason: s };
+  const vocab = new Set([...words(t.unitText), ...words(t.source ?? "")]);
+  const cost = nativeWordCost(words(t.excerpt), words(d.text!), vocab);
+  if (cost > NATIVE_MAX) return { ok: false, reason: `native edit: more than ${NATIVE_MAX} words changed, or a word from nowhere` };
+  return { ok: true, text, native: true };
+}
+
+function validateNativeCase(d: ReviewDecision, t: CaseTarget): Validation {
+  const text = d.text!.replace(/\r/g, "");
+  const s = sameStructure(t.ours, text) ?? boldGuard(t.ours, text);
+  if (s) return { ok: false, reason: s };
+  // Words from ours or theirs, a spelling fix within 3 letters, or the glossary: the cost decides (as in anomalies)
+  const vocab = new Set([...words(t.ours), ...words(t.theirs)]);
+  const cost = nativeWordCost(words(t.ours), words(text), vocab);
+  if (cost > NATIVE_MAX) return { ok: false, reason: `native edit: more than ${NATIVE_MAX} words changed from ours, or a word in neither version` };
+  return { ok: true, text, native: true };
+}
+
 export function validateCase(d: ReviewDecision, t: CaseTarget): Validation {
   if (d.decision !== "edit" && d.text != null) return { ok: false, reason: "`text` only with `edit`" };
   if (d.decision === "ours" || d.decision === "human") return { ok: true, text: null };
+  if (d.decision === "edit" && d.review === "native") return validateNativeCase(d, t);
   if (d.decision === "theirs") {
     if (!words(t.ours).length) return { ok: false, reason: "ours is empty here: taking theirs would add a block (structure)" };
     if (!words(t.theirs).length) return { ok: false, reason: "theirs is empty: it would remove our text (structure)" };
@@ -247,6 +364,7 @@ export function validateAnomaly(d: ReviewDecision, t: AnomalyTarget): Validation
   if (d.decision !== "edit" && d.text != null) return { ok: false, reason: "`text` only with `edit`" };
   if (d.decision === "ours" || d.decision === "human") return { ok: true, text: null };
   if (d.decision === "theirs") return { ok: false, reason: "an anomaly has no «theirs»: use edit, ours or human" };
+  if (d.review === "native" && t.rule !== "word-sentence-missing") return validateNativeAnomaly(d, t);
   if (!t.unitText.includes(t.excerpt)) return { ok: false, reason: "the excerpt is no longer in the unit" };
   const text = t.unitText.split(t.excerpt).join(d.text!.replace(/\r/g, ""));
   const s = sameStructure(t.unitText, text) ?? boldGuard(t.unitText, text, t.rule);
@@ -601,6 +719,8 @@ export function importAnswers(
   existing: ReviewDecision[],
   by: "ai" | "abel",
   date: string,
+  /** Native review (27 nov): every imported answer is checked with the native limits. */
+  review?: "native",
 ): ImportResult {
   const parsed = AnswersSchema.parse(answers);
   const byKey = new Map(existing.map((d) => [d.key, d]));
@@ -640,6 +760,7 @@ export function importAnswers(
     })();
     const d: ReviewDecision = { key: a.key, decision: a.decision, reason: a.reason, by, date };
     if (a.text != null) d.text = a.text;
+    if (review && a.decision === "edit") d.review = review;
     if (prevInvalid) d.attempt = 2;
     if (kind === "anomaly" && a.decision === "edit") {
       const t = targets.anomalies.get(a.key)!;
@@ -733,6 +854,79 @@ function partBlocks(part: "story" | "community" | "shared", md: string) {
   return blocks;
 }
 
+/* ------------------------------------------------------------------ */
+/* Native fixes outside the cards (Abel, 27 nov)                       */
+/* ------------------------------------------------------------------ */
+
+export interface NativePart {
+  story: number;
+  part: "story" | "community" | "shared";
+  markdown: string;
+  /** Shared transclusion file name (part `shared`, story 0). */
+  name?: string;
+}
+
+export interface NativeFixRequest {
+  story: number;
+  excerpt: string;
+  text: string;
+  reason: string;
+}
+
+const blockKeyOf = (p: NativePart, blockKey: string) => (p.part === "shared" ? `shared:${p.name}#${blockKey}` : blockKey);
+
+/**
+ * A fix seen outside the cards becomes an anomaly decision with rule `native-fix`: the excerpt must be in exactly
+ * one unit of the story's parts (story 0: the shared files). Validated like any native edit.
+ */
+export function locateNativeFix(
+  parts: NativePart[],
+  fix: NativeFixRequest,
+  date = "2026-11-27",
+): { ok: true; decision: ReviewDecision } | { ok: false; reason: string } {
+  const hits: Array<{ p: NativePart; block: string; unit: string }> = [];
+  for (const p of parts.filter((x) => x.story === fix.story)) {
+    for (const b of partBlocks(p.part, p.markdown)) {
+      for (const u of b.units) if (u.text.includes(fix.excerpt)) hits.push({ p, block: blockKeyOf(p, b.key), unit: u.text });
+    }
+  }
+  if (!hits.length) return { ok: false, reason: "excerpt not found in the story" };
+  if (hits.length > 1) return { ok: false, reason: `excerpt found in ${hits.length} units: give a longer excerpt` };
+  const h = hits[0]!;
+  const key = `anomaly|${fix.story}|${h.block}|native-fix|${fingerprint(h.unit)}|${fingerprint(fix.excerpt)}`;
+  const decision: ReviewDecision = {
+    key,
+    decision: "edit",
+    text: fix.text,
+    excerpt: fix.excerpt,
+    reason: fix.reason,
+    by: "ai",
+    date,
+    review: "native",
+  };
+  const v = validateAnomaly(decision, { key, rule: "native-fix", unitText: h.unit, excerpt: fix.excerpt });
+  return v.ok ? { ok: true, decision } : { ok: false, reason: v.reason };
+}
+
+/** Targets for `native-fix` decisions whose unit (by fingerprint) is in the current output. */
+export function nativeFixTargets(decisions: ReviewDecision[], parts: NativePart[]): Map<string, AnomalyTarget> {
+  const out = new Map<string, AnomalyTarget>();
+  for (const d of decisions) {
+    const [, story, block, rule, unitFp] = d.key.split("|");
+    if (rule !== "native-fix" || d.excerpt == null) continue;
+    for (const p of parts.filter((x) => x.story === Number(story))) {
+      for (const b of partBlocks(p.part, p.markdown)) {
+        if (blockKeyOf(p, b.key) !== block) continue;
+        const u = b.units.find((x) => fingerprint(x.text) === unitFp);
+        // A bold-only fix keeps the fingerprint: once applied (excerpt gone, its text there) it is not a target
+        if (u && !u.text.includes(d.excerpt) && d.text != null && u.text.includes(d.text)) continue;
+        if (u) out.set(d.key, { key: d.key, rule: "native-fix", unitText: u.text, excerpt: d.excerpt });
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Anomaly edits (AI/Abel, `edit`) of one part, applied to its final markdown.
  * The key names the unit by fingerprint; the excerpt inside it is replaced.
@@ -824,8 +1018,13 @@ export function applyAnomalyEdits(
     if (u.headingPrefix) newLines = [`${u.headingPrefix}${text.trim()}${u.trailing ?? ""}`];
     else {
       const tl = text.split("\n");
-      // Keep our hard breaks (`  `) line by line
-      newLines = tl.map((l, i) => (/ {2}$/.test(span[i] ?? "") && !/ {2}$/.test(l) ? `${l}  ` : l));
+      // Keep our hard breaks (`  `) line by line; when the edit changed the number of lines (native split), only
+      // the unit's closing break moves, to its new last line
+      const keep = (l: string, orig: string | undefined) => (/ {2}$/.test(orig ?? "") && !/ {2}$/.test(l) && l.trim() ? `${l}  ` : l);
+      newLines =
+        tl.length === span.length
+          ? tl.map((l, i) => keep(l, span[i]))
+          : tl.map((l, i) => (i === tl.length - 1 && (i === 0 || !tl[i - 1]!.trim()) ? keep(l, span[span.length - 1]) : l));
     }
     out.splice(u.start, u.end - u.start + 1, ...newLines);
   }

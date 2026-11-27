@@ -59,7 +59,15 @@ describe.skipIf(!haveEn)("classifier on the T-084 merge report", () => {
     // glued the explanation); the applied AI edits anomaly|21|trans:21-08|trans-term-glued|67c4ff73c305|ec358d75f197
     // (and the same text for trans-term-too-long) fixed that bold, so the case is plain 2:form and code signs it ours
     // (2:form 295 → 296, 2:form-bold-anomaly 22 → 21 in the review run).
-    expect(codeInFile.length).toBe(327);
+    // +2 (327 → 329) from the native review (review: "native"): two cases held back as 2:form-bold-anomaly are plain
+    // 2:form now that native edits rewrote their unit, so code signs them ours:
+    // - case|14|trans:14-08|8184af04880e|31cce55f5778 (held back by …|trans-term-glued|8184af04880e|aca485c7ca47):
+    //   anomaly|14|trans:14-08|trans-question-no-bold|8184af04880e|17e423d578d9 bolded the term in the question;
+    // - case|34|trans:34-10|177e5d780b14|0a0f091ed54e (held back by …|trans-question-bold-period|…|257d30bfb86d):
+    //   anomaly|34|trans:34-10|native-fix|177e5d780b14|28461ce6d5ff split the glued notes and fixed «t**etapi».
+    expect(codeInFile.length).toBe(329);
+    expect(codeInFile.find((d) => d.key === "case|14|trans:14-08|8184af04880e|31cce55f5778")?.reason).toBe("2:form");
+    expect(codeInFile.find((d) => d.key === "case|34|trans:34-10|177e5d780b14|0a0f091ed54e")?.reason).toBe("2:form");
     expect(codeInFile.find((d) => d.key === "case|21|trans:21-08|67c4ff73c305|a540f25f5e5e")?.reason).toBe("2:form");
   });
 });

@@ -4,6 +4,9 @@
  * Usage:
  *   npm run review:id
  *   npm run review:id -- --answers=<answers.json> [--by=abel]
+ *   npm run review:id -- --answers=<answers.json> --review=native   (native review: native limits)
+ *   npm run review:id -- --native-fixes=<fixes.json>                ({"fixes":[{story, excerpt, text, reason}]})
+ *   npm run review:id -- --native-cards                             (cards for what is still human)
  *
  * Reads (never writes) the output: data/obs-tf-md/id/bundle.json and
  * bahtraku-merge-report.json. Inputs that are not versioned (data only, nothing
@@ -37,6 +40,10 @@ import {
   groupEditDecisions,
   keepAppliedGroupItems,
   importAnswers,
+  locateNativeFix,
+  nativeFixTargets,
+  type NativeFixRequest,
+  type NativePart,
   parseDecisionsFile,
   resolveDecisions,
   stringifyDecisionsFile,
@@ -60,6 +67,7 @@ const MERGE_REPORT = path.join(OUT_DIR, "bahtraku-merge-report.json");
 export const DECISIONS_PATH = path.join(OUT_DIR, "review-decisions.json");
 const REPORT_PATH = path.join(OUT_DIR, "review-report.json");
 const CARDS_DIR = path.join(OUT_DIR, "review-cards");
+const NATIVE_CARDS_DIR = path.join(OUT_DIR, "review-cards-native");
 export const GROUPS_PATH = path.join(OUT_DIR, "review-groups.json");
 const CONSISTENCY_PATH = path.join(OUT_DIR, "review-consistency.json");
 const SAFE_GROUP = "group:repeat-bold-safe";
@@ -171,12 +179,38 @@ function main() {
     groups: new Set([SAFE_GROUP]),
   };
   let kept = previous.filter((d) => !(d.by === "code" && d.reason in REVIEW_RULES));
+  // Native review (27 nov): fixes outside the cards (rule native-fix) are targets while their unit is in the output
+  const nativeParts: NativePart[] = [];
+  for (let n = 1; n <= 50; n++) {
+    const s = sources.get(n)!;
+    nativeParts.push({ story: n, part: "story", markdown: s.story });
+    if (s.community) nativeParts.push({ story: n, part: "community", markdown: s.community });
+  }
+  for (const f of SHARED) if (bundle.transclusions[f]) nativeParts.push({ story: 0, part: "shared", name: f, markdown: bundle.transclusions[f]! });
+  for (const [k, t] of nativeFixTargets(previous, nativeParts)) targets.anomalies.set(k, t);
+  const fixesFile = arg("--native-fixes");
+  if (fixesFile) {
+    const { fixes } = JSON.parse(readFileSync(fixesFile, "utf8")) as { fixes: NativeFixRequest[] };
+    let added = 0;
+    for (const f of fixes) {
+      const r = locateNativeFix(nativeParts, f, TODAY);
+      if (!r.ok) {
+        console.log(`  native fix refused (story ${f.story}, «${f.excerpt.slice(0, 60)}»): ${r.reason}`);
+        continue;
+      }
+      kept = [...kept.filter((d) => d.key !== r.decision.key), r.decision];
+      for (const [k, t] of nativeFixTargets([r.decision], nativeParts)) targets.anomalies.set(k, t);
+      added++;
+    }
+    console.log(`Native fixes ${fixesFile}: ${added} added, ${fixes.length - added} refused`);
+  }
   const answersFile = arg("--answers");
   if (answersFile) {
     const by = arg("--by") === "abel" ? "abel" : "ai";
-    const imp = importAnswers(JSON.parse(readFileSync(answersFile, "utf8")), targets, kept, by, TODAY);
+    const review = arg("--review") === "native" ? "native" : undefined;
+    const imp = importAnswers(JSON.parse(readFileSync(answersFile, "utf8")), targets, kept, by, TODAY, review);
     kept = imp.decisions;
-    console.log(`Imported ${answersFile}: ${imp.rejected.length} answer(s) rejected`);
+    console.log(`Imported ${answersFile}${review ? " (native review)" : ""}: ${imp.rejected.length} answer(s) rejected`);
     for (const r of imp.rejected) console.log(`  rejected ${r.key}: ${r.reason}`);
   }
   // Anomaly edits already applied by convert: their unit changed, so the key is gone. Correction 1, item 4:
@@ -204,6 +238,20 @@ function main() {
   rmSync(CARDS_DIR, { recursive: true, force: true });
   mkdirSync(CARDS_DIR, { recursive: true });
   for (const [name, content] of cards.files) writeFileSync(path.join(CARDS_DIR, name), content, "utf8");
+  // Native review (27 nov): cards for what is still `human`, in their own folder
+  if (process.argv.includes("--native-cards")) {
+    const nativeCards = buildCards({
+      diffs,
+      anomalies: rest,
+      decisions: finalDecisions.filter((d) => d.decision !== "human"),
+      sources,
+      unresolved: [],
+    });
+    rmSync(NATIVE_CARDS_DIR, { recursive: true, force: true });
+    mkdirSync(NATIVE_CARDS_DIR, { recursive: true });
+    for (const [name, content] of nativeCards.files) writeFileSync(path.join(NATIVE_CARDS_DIR, name), content, "utf8");
+    console.log(`Native cards (decisions still human): ${NATIVE_CARDS_DIR} (${nativeCards.chars} chars)`);
+  }
   const report = buildReviewReport({
     diffs,
     anomalies,

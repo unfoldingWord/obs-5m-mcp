@@ -3,7 +3,8 @@
  * Fails when an unclassified difference appears, disappears or changes.
  * Needs the (unversioned) Word files and the bahtraku clone: skipped without them.
  */
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -23,11 +24,12 @@ const haveInputs =
 describe.skipIf(!haveInputs)("bahtraku merge run vs versioned report", () => {
   it(
     "reproduces bahtraku-merge-report.json (same unclassified list)",
-    () => {
+    async () => {
       const dir = mkdtempSync(path.join(os.tmpdir(), "t084-"));
       const out = path.join(dir, "report.json");
       try {
-        execFileSync(
+        // Async (27 nov): a synchronous run of ~60 s blocked the worker and Vitest timed out on "onTaskUpdate"
+        await promisify(execFile)(
           process.execPath,
           [
             path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs"),
@@ -37,7 +39,7 @@ describe.skipIf(!haveInputs)("bahtraku merge run vs versioned report", () => {
             "--dry-run",
             `--merge-report=${out}`,
           ],
-          { cwd: ROOT, stdio: "pipe", timeout: 280_000 },
+          { cwd: ROOT, timeout: 280_000, maxBuffer: 64 * 1024 * 1024 },
         );
         const run = JSON.parse(readFileSync(out, "utf8"));
         const versioned = JSON.parse(readFileSync(REPORT, "utf8"));
