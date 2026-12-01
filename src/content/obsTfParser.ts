@@ -80,6 +80,15 @@ export interface ParsedObsTfStory {
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 const TRANSCLUDE_RE = /!\[\[([^\]]+)\]\]/g;
 const FRAME_HEADER_RE = /^#{6,9}\s+(\d{2})-(\d{2})\s*$/gm;
+/**
+ * Lead of the italic Bible-source line after the story frames. English, and the
+ * three Indonesian forms found in the Word sources: «Sebuah Cerita Alkitab
+ * dari» (most stories), «Kisah Alkitab dari» (11–14), «Cerita Alkitab dari» (15).
+ */
+const BIBLE_LINE_LEAD =
+  /(?:A Bible story from|Sebuah\s+[Cc]erita\s+Alkitab\s+dari|Kisah\s+Alkitab\s+dari|[Cc]erita\s+Alkitab\s+dari)/
+    .source;
+const BIBLE_LINE_RE = new RegExp(String.raw`\*${BIBLE_LINE_LEAD}:\s*([^*]+)\*`, "i");
 
 export function obsTfStoryPath(storyNum: number): string {
   return `obs_story_${storyNum}.md`;
@@ -178,10 +187,7 @@ function parseFrames(storyBody: string): {
   const frames: ObsTfFrame[] = [];
   const matches = [...storyBody.matchAll(FRAME_HEADER_RE)];
   let bibleSource: string | null = null;
-  const bibleMatch =
-    /\*(?:A Bible story from|Sebuah [Cc]erita Alkitab dari):\s*([^*]+)\*/i.exec(
-      storyBody,
-    );
+  const bibleMatch = BIBLE_LINE_RE.exec(storyBody);
   if (bibleMatch) bibleSource = bibleMatch[1].trim();
 
   for (let i = 0; i < matches.length; i++) {
@@ -190,10 +196,7 @@ function parseFrames(storyBody: string): {
     const end = i + 1 < matches.length ? matches[i + 1].index! : storyBody.length;
     let chunk = storyBody.slice(start, end).trim();
     chunk = chunk
-      .replace(
-        /\*(?:A Bible story from|Sebuah [Cc]erita Alkitab dari):[^*]+\*/i,
-        "",
-      )
+      .replace(BIBLE_LINE_RE, "")
       .trim();
     const img = /!\[\[([^\]]+)\]\]/.exec(chunk);
     const imageRef = img ? img[1] : null;

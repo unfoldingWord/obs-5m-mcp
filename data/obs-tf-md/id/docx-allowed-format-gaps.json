@@ -1,0 +1,45 @@
+{
+  "note": "Reviewed source gaps — convert:id:docx may deviate from the English skeleton only for these stories/checks. Entries with empty checks only document a deliberate converter choice.",
+  "stories": {
+    "14": {
+      "checks": ["missingJournal"],
+      "reason": "Fuente sin 4.1 Refleksi Jurnal (el inglés 14 tampoco tiene lista de diario); 4.2 sale como ![[movement_3_checking]] compartido. El subtítulo sigue al encabezado 0.4 («Mengambara…», errata de la fuente) como en inglés (subtitle = título del encabezado)."
+    },
+    "21": {
+      "checks": ["frameQuestionMismatch"],
+      "reason": "Fuente: 14 frames en relato, 15 en preguntas/discurso"
+    },
+    "22": {
+      "checks": ["discourseCountMismatch"],
+      "reason": "El inglés 22 deja la tercera pregunta de discurso en negrita (**How did people respond…**), no #####; aquí las tres salen como ##### (revisión 4, hallazgo 8)."
+    },
+    "32": {
+      "checks": ["metanarrativeTitleVariant"],
+      "reason": "Fuente usa Ringkasan Metanarasi. El título del Studi Komunitas del Word repite el de la 31 («Kita Bersukacita-Menemukan Sukacita di dalam Penderitaan»; error de copia: el contenido es el estudio de Efesios 6, «Armed for Battle» en inglés). El convertidor añade « (OBS 32)» al ## de la 32 en obs-devotionals-unit-9.md y apunta el marcador de la 32 ahí, para que los anclajes sean únicos; no se inventa un título."
+    },
+    "33": {
+      "checks": ["missingDraftingMarker", "missingJournal", "missingPersonalReflection", "metanarrativeTitleVariant", "oldNumberingTemplate"],
+      "reason": "Plantilla 0–6 sin 3.3 drafting, sin 4 Refleksi Pribadi ni 4.1 Jurnal (el inglés 33 tampoco los tiene); Ringkasan Metanarasi"
+    },
+    "36": {
+      "checks": ["discourseCountMismatch"],
+      "reason": "El inglés 36 pone una respuesta («Learning about Jesus: …») como #####; en el Word es un párrafo de respuesta, así que aquí hay 3 preguntas y no 4."
+    },
+    "39": {
+      "checks": ["metanarrativeTitleVariant"],
+      "reason": "Fuente usa Ringkasan Metanarasi"
+    },
+    "44": {
+      "checks": ["discourseFrameTypo"],
+      "reason": "Fuente cita frame 43-03 en discurso de historia 44"
+    },
+    "46": {
+      "checks": [],
+      "reason": "El Word no trae el encabezado «4.1 Refleksi Jurnal» pero sí sus preguntas; el convertidor (ensureJournalSection) añade «### Refleksi Jurnal» para que queden bajo el diario como en inglés. El encabezado lo pone el convertidor, no la fuente."
+    },
+    "47": {
+      "checks": [],
+      "reason": "Huecos de fuente rellenados con AI (story-47-missing.md): teológicas + marcador drafting. story-33-missing.md NO se usa (pendiente Abel)."
+    }
+  }
+}

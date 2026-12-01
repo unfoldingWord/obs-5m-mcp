@@ -36,6 +36,27 @@ export function sectionIdRegex(id: string): RegExp {
   return new RegExp(`^(?:#{1,6}\\s*)?(${escaped})(?!\\.\\d)\\s+\\S`, "gim");
 }
 
+/** Title cue must sit at the start of the title (after the section id). */
+const MAJOR_SECTION_TITLE_START_RE =
+  /^(?:Pengantar|Studi\s+Komunitas|Penafsiran|Interpretasi|Dialog|Percakapan|Refleksi|Praktik|Pelayanan|Penjangkauan|Kesimpulan|Community\s+Study|Biblical|Theological|Personal|Ministry|Missional|Conclusion|Introduction)\b/i;
+
+/**
+ * True when a major-id match line looks like a real section title, not a
+ * numbered bible verse (`1 Selanjutnya… 2 Tesalonika 3:1-2` /
+ * `2 Bertekunlah… 3 Berdoa…`).
+ */
+export function isPlausibleMajorSectionLine(line: string, id: string): boolean {
+  if (id.includes(".")) return true;
+  const clean = stripMdHeadingMarks(line).trim();
+  if (!clean) return false;
+  // Allow spaces around colon ("Kolose 4 :2-6")
+  if (/\d+\s*:\s*\d+/.test(clean)) return false;
+  const afterId = clean
+    .replace(new RegExp(`^${id.replace(/\./g, "\\.")}\\s+`), "")
+    .trim();
+  return MAJOR_SECTION_TITLE_START_RE.test(afterId);
+}
+
 function endOfLine(text: string, index: number): number {
   const nl = text.indexOf("\n", index);
   return nl < 0 ? text.length : nl + 1;
@@ -61,9 +82,14 @@ export function findFirstSectionId(
   const re = sectionIdRegex(id);
   re.lastIndex = 0;
   const slice = text.slice(from, to);
-  const m = re.exec(slice);
-  if (!m || m.index === undefined) return -1;
-  return from + m.index;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(slice))) {
+    if (m.index === undefined) break;
+    const abs = from + m.index;
+    if (isPlausibleMajorSectionLine(lineAt(text, abs), id)) return abs;
+    if (m[0].length === 0) re.lastIndex++;
+  }
+  return -1;
 }
 
 /** Last heading match for `id` in `[from, to)`. */
@@ -80,7 +106,10 @@ export function findLastSectionId(
   re.lastIndex = 0;
   while ((m = re.exec(slice))) {
     if (m.index === undefined) break;
-    last = from + m.index;
+    const abs = from + m.index;
+    if (isPlausibleMajorSectionLine(lineAt(text, abs), id)) {
+      last = abs;
+    }
     // Avoid zero-length loops
     if (m[0].length === 0) re.lastIndex++;
   }

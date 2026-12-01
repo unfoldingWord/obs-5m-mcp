@@ -1,0 +1,4 @@
+{
+ "note": "One decision per form, for its block type only (see response-schema.json). `cases` = differences that have this form.",
+ "forms": []
+}

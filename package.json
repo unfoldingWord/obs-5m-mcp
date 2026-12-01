@@ -19,9 +19,11 @@
     "test:smoke": "tsx scripts/smoke-mcp.ts",
     "ingest:id": "tsx scripts/ingest-indonesian-pdfs.ts",
     "convert:id": "tsx scripts/convert-pdf-to-md.ts",
+    "convert:id:docx": "tsx scripts/convert-docx-to-md.ts",
     "convert:id:from-pdf": "tsx scripts/convert-pdf-to-md.ts --from-pdf",
     "plain-md": "tsx scripts/plain-pdf-to-md.ts",
     "export:dcs": "tsx scripts/export-dcs-repo.ts",
+    "review:id": "tsx scripts/review-id.ts",
     "check:coverage": "tsx scripts/check-pdf-content-coverage.ts",
     "prepare": "node -e \"process.exit(0)\"",
     "check:web": "npm run check --prefix web",
@@ -43,7 +45,8 @@
     "tsx": "^4.20.3",
     "typescript": "^5.3.3",
     "vitest": "^3.0.0",
-    "wrangler": "^4.140.0"
+    "wrangler": "^4.140.0",
+    "yaml": "^2.6.1"
   },
   "engines": {
     "node": ">=20.0.0"

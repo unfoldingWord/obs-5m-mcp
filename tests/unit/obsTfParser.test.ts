@@ -142,4 +142,30 @@ Wrap up the session.
     const key = sliceMarkdownSection(md, "Key Idea");
     expect(key).toMatch(/sovereign creator/i);
   });
+
+  it.each([
+    ["Sebuah Cerita Alkitab dari", "Kejadian 1-2"],
+    ["Sebuah cerita Alkitab dari", "Kejadian 3"],
+    ["Kisah Alkitab dari", "Keluaran 11:1-12:32"],
+    ["Cerita Alkitab dari", "Yosua 1-24"],
+  ])("reads the Indonesian Bible line «%s: %s» without changing it", (lead, ref) => {
+    const md = [
+      "---",
+      "story_num: 11",
+      "---",
+      "### Cerita Alkitab Terbuka: Paskah",
+      "",
+      "######### 11-01",
+      "![[image124.jpeg]]",
+      "",
+      "Teks bingkai.",
+      "",
+      `*${lead}: ${ref}*`,
+      "",
+      "## Penafsiran Alkitab: Mengamati",
+    ].join("\n");
+    const story = parseObsTfStoryMarkdown(md);
+    expect(story.bibleSource).toBe(ref);
+    expect(story.frames[0]?.text).toBe("Teks bingkai.");
+  });
 });
