@@ -56,6 +56,7 @@ import {
   pickSharedVariant,
 } from "../src/content/docxToObsTfMd.js";
 import { DOCX_INTENTIONAL_OMISSIONS } from "../src/content/docxIntentionalOmissions.js";
+import { applyKbbiSpelling } from "../src/content/spelling.js";
 import {
   applyStory47AiFill,
   buildDevotionalUnitFile,
@@ -510,7 +511,8 @@ async function main() {
     reviewNotFound.push(...r.notFound);
     reviewRedundant.push(...r.redundant);
     reviewSuperseded.push(...r.superseded);
-    return r.markdown;
+    // Abel, 1 dic: one KBBI spelling («mukjizat», «apa pun»), after the review decisions
+    return applyKbbiSpelling(r.markdown);
   };
   const mergeByStory: Array<{ story: number; results: StoryMergeResult[] }> = [];
   const mergeReportPath = argValue("--merge-report") ?? MERGE_REPORT_PATH;

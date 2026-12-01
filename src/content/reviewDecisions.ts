@@ -27,6 +27,7 @@ import { z } from "zod";
 import { segment, type MergeReviewHook, type Unit } from "./bahtrakuMerge.js";
 import { formFeatures, isHeadingUnit, isReduplication, leadingTerm, wordTokens } from "./reviewClassify.js";
 import { blockTypeOf, caseKey, fingerprint, keyKind } from "./reviewKeys.js";
+import { applyKbbiSpelling } from "./spelling.js";
 
 /* ------------------------------------------------------------------ */
 /* File contract                                                       */
@@ -954,7 +955,8 @@ export function applyAnomalyEdits(
   // Phase 3, second round: a key may name the unit as another edit left it (the detector ran on the
   // output). A unit is found by its text before or after the edits already made; passes repeat until
   // nothing more is found, so the order of the decisions does not matter.
-  type Found = { d: ReviewDecision; unit: Unit; rule: string };
+  // `spell`: the key was taken on the output, where the KBBI spelling (applied after these edits) is already in
+  type Found = { d: ReviewDecision; unit: Unit; rule: string; spell?: boolean };
   let pending = mine;
   const take = (d: ReviewDecision): Found | null | "skip" => {
     const [, , blockKey, rule, unitFp] = d.key.split("|");
@@ -962,10 +964,13 @@ export function applyAnomalyEdits(
     if (input.part === "shared" && !blockKey!.startsWith(`shared:${input.name}#`)) return "skip";
     const block = inPart.find((b) => b.key === bk);
     if (!block) return "skip";
+    const now = (u: Unit) => replacements.get(u) ?? u.text;
     const unit =
       block.units.find((u) => fingerprint(u.text) === unitFp) ??
       block.units.find((u) => replacements.has(u) && fingerprint(replacements.get(u)!) === unitFp);
-    return unit ? { d, unit, rule: rule! } : null;
+    if (unit) return { d, unit, rule: rule! };
+    const spelled = block.units.find((u) => now(u) !== applyKbbiSpelling(now(u)) && fingerprint(applyKbbiSpelling(now(u))) === unitFp);
+    return spelled ? { d, unit: spelled, rule: rule!, spell: true } : null;
   };
   const deferred: Found[] = [];
   for (let progress = true; progress && pending.length; ) {
@@ -986,8 +991,8 @@ export function applyAnomalyEdits(
   result.notFound.push(...pending.map((d) => d.key));
   // A decision that did not fit is judged again on the unit as all the other edits left it.
   for (const f of deferred) apply(f, true);
-  function apply({ d, unit, rule }: Found, last: boolean): void {
-    const current = replacements.get(unit) ?? unit.text;
+  function apply({ d, unit, rule, spell }: Found, last: boolean): void {
+    const current = spell ? applyKbbiSpelling(replacements.get(unit) ?? unit.text) : (replacements.get(unit) ?? unit.text);
     const v = validateAnomaly(d, { key: d.key, rule: rule!, unitText: current, excerpt: d.excerpt ?? "", source: d.source });
     // Phase 3: another decision on this unit (a sibling finding, the approved group) already gave this text.
     if (!v.ok && !current.includes(d.excerpt ?? "") && alreadyGiven(unit.text, current, d.excerpt ?? "", d.text ?? "")) {
@@ -995,7 +1000,7 @@ export function applyAnomalyEdits(
       return;
     }
     if (!v.ok && !last) {
-      deferred.push({ d, unit, rule });
+      deferred.push({ d, unit, rule, spell });
       return;
     }
     if (!v.ok && obsolete.has(d.key)) {

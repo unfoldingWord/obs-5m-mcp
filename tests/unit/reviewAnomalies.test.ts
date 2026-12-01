@@ -288,6 +288,11 @@ describe("T-086 correction 1", () => {
     const word = ["Kita membaca cerita ini bersama hari ini. Allah memanggil umatNya ke sana. Apapun yang terjadi, mereka tinggal disana bersamaNya."];
     expect(run({ markdown: md }, { wordParagraphs: word }).filter((x) => x.rule === "word-sentence-missing")).toEqual([]);
   });
+  it("1 dic: the KBBI «mukjizat» does not make a Word sentence with «mujizat» look missing", () => {
+    const md = `${STORY_HEAD}## Pengantar\nKita membaca cerita ini bersama hari ini. Yesus melakukan banyak mukjizat di Galilea.\n`;
+    const word = ["Kita membaca cerita ini bersama hari ini. Yesus melakukan banyak mujizat di Galilea."];
+    expect(run({ markdown: md }, { wordParagraphs: word }).filter((x) => x.rule === "word-sentence-missing")).toEqual([]);
+  });
   it("item 6: the Word spelling fixes of T-084 apply on both sides", () => {
     const md = `${STORY_HEAD}## Pengantar\nIni adalah pertanyaan diskursus yang penting bagi kita. Kita membaca bersama hari ini.\n`;
     const word = ["Ini adalah pertanyaan diskurus yang penting bagi kita. Kita membaca bersama hari ini."];

@@ -151,6 +151,8 @@ const WORD_FIXES: Record<string, string> = {
   kebuallah: "kebutuhan",
   diskurus: "diskursus",
   mengambara: "mengembara",
+  // Abel, 1 dic: the KBBI spelling of the output (src/content/spelling.ts); «apa pun» is handled by joinSplits
+  mujizat: "mukjizat",
 };
 
 /**
