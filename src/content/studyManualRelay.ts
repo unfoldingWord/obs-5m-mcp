@@ -58,7 +58,7 @@ export function buildStudyManualRelayBlocks(
   options?: StudyManualRelayOptions,
 ): RelayBlock[] {
   const language = payload.language;
-  const wantText = payload.part === "full" || payload.part === "frames";
+  const wantText = payload.frames.length > 0;
 
   // Prefer the answer-bearing source so include_answers:false still relays.
   const observationMovements = options?.trustMovements ?? payload.movements;
@@ -109,7 +109,7 @@ export function buildStudyManualRelayBlocks(
     }
   }
 
-  // Observation-only parts (e.g. movement1): frames are empty on the payload.
+  // Observation without a frame in payload.frames (e.g. whole-story movement1).
   for (const frameId of obsByFrame.keys()) {
     pushObs(frameId);
   }

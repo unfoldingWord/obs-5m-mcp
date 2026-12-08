@@ -142,7 +142,7 @@ describe("studyManual (#36)", () => {
     // Parsed lists cover Movement 1, so its raw markdown is not repeated.
     expect(m1.markdown).toBeUndefined();
     const md = formatStudyManualMd(payload);
-    expect(md).toMatch(/#### 01-05/);
+    expect(md).toMatch(/^### 01-05$/m);
     expect(md).not.toMatch(/01-04|01-09|01-16/);
   });
 
@@ -260,7 +260,12 @@ describe("studyManual (#36)", () => {
     expect(m1.observation).toHaveLength(4);
     expect(m1.observation?.[0].items[0]).not.toHaveProperty("answer");
     expect(m1.translation).toBeUndefined();
-    expect(payload.frames).toEqual([]);
+    expect(payload.frames.map((f) => f.id)).toEqual([
+      "01-05",
+      "01-06",
+      "01-07",
+      "01-08",
+    ]);
     expect(payload.intro).toBeUndefined();
     expect(payload.communityStudy).toBeNull();
     expect(payload.conclusion).toBeNull();

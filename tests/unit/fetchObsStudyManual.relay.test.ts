@@ -217,11 +217,186 @@ describe("fetch_obs_study_manual relay blocks", () => {
     );
     expect(relayOf(withoutAnswers)).toEqual(relayOf(withAnswers));
     const blocks = relayOf(withoutAnswers) ?? [];
-    const obs = blocks.filter((b) => b.id.endsWith("-observation"));
-    expect(obs.map((b) => b.id)).toEqual(["obs-en-01-05-observation"]);
+    expect(blocks.map((b) => b.id)).toEqual([
+      "obs-en-01-05-text",
+      "obs-en-01-05-observation",
+    ]);
     for (const block of blocks) {
       expect(block.id).toMatch(/-01-05-/);
     }
+  });
+
+  it("movement1 with 1:1 includes frame text in payload, md/text, and relay before observation", async () => {
+    const args = {
+      reference: "1:1",
+      language: "en",
+      part: "movement1" as const,
+    };
+    const sentence = "This is how God made everything in the beginning.";
+
+    const json = await fetchObsStudyManualTool.handler(
+      { ...args, format: "json" },
+      emptyEnv(),
+      "relay-m1-1-1-json",
+    );
+    const payload = json.structuredContent as {
+      frames: Array<{ id: string; text: string }>;
+    };
+    expect(payload.frames).toHaveLength(1);
+    expect(payload.frames[0].id).toBe("01-01");
+    expect(payload.frames[0].text).toContain(sentence);
+
+    const relay = relayOf(json) ?? [];
+    expect(relay.map((b) => b.id)).toEqual([
+      "obs-en-01-01-text",
+      "obs-en-01-01-observation",
+    ]);
+    expect(relay[0].text).toBe(payload.frames[0].text);
+
+    for (const format of ["md", "text"] as const) {
+      const result = await fetchObsStudyManualTool.handler(
+        { ...args, format },
+        emptyEnv(),
+        `relay-m1-1-1-${format}`,
+      );
+      const rendered = result.content[0]?.text ?? "";
+      expect(rendered).toContain(sentence);
+      expect(rendered).toContain("Translation Questions");
+      expect(rendered.indexOf(sentence)).toBeLessThan(
+        rendered.indexOf("Translation Questions"),
+      );
+    }
+  });
+
+  it("movement1 frame range 1:1-3 keeps frames in order and emits one text block per frame", async () => {
+    const result = await fetchObsStudyManualTool.handler(
+      {
+        reference: "1:1-3",
+        language: "en",
+        part: "movement1",
+        format: "json",
+      },
+      emptyEnv(),
+      "relay-m1-1-3",
+    );
+    const payload = result.structuredContent as {
+      frames: Array<{ id: string }>;
+    };
+    expect(payload.frames.map((f) => f.id)).toEqual(["01-01", "01-02", "01-03"]);
+
+    const relay = relayOf(result) ?? [];
+    expect(relay.filter((b) => b.id.endsWith("-text")).map((b) => b.id)).toEqual([
+      "obs-en-01-01-text",
+      "obs-en-01-02-text",
+      "obs-en-01-03-text",
+    ]);
+  });
+
+  it("section=translation with 1:2 includes frame text in payload, md, and relay", async () => {
+    const json = await fetchObsStudyManualTool.handler(
+      {
+        reference: "1:2",
+        language: "en",
+        section: "translation",
+        format: "json",
+      },
+      emptyEnv(),
+      "relay-section-translation-1-2-json",
+    );
+    const payload = json.structuredContent as {
+      frames: Array<{ id: string; text: string }>;
+    };
+    expect(payload.frames).toHaveLength(1);
+    expect(payload.frames[0].id).toBe("01-02");
+    expect(payload.frames[0].text.length).toBeGreaterThan(20);
+    expect(payload.frames[0].text).toContain("Then God said");
+
+    const md = await fetchObsStudyManualTool.handler(
+      {
+        reference: "1:2",
+        language: "en",
+        section: "translation",
+        format: "md",
+      },
+      emptyEnv(),
+      "relay-section-translation-1-2-md",
+    );
+    const mdText = md.content[0]?.text ?? "";
+    expect(mdText).toContain(payload.frames[0].text);
+    expect(mdText).toContain("Translation Questions");
+
+    const relay = relayOf(json) ?? [];
+    expect(relay.map((b) => b.id)).toContain("obs-en-01-02-text");
+  });
+
+  it("whole-story movement1 keeps frames empty and has no frame-text relay blocks", async () => {
+    const result = await fetchObsStudyManualTool.handler(
+      {
+        reference: "1",
+        language: "en",
+        part: "movement1",
+        format: "json",
+      },
+      emptyEnv(),
+      "relay-m1-whole-story",
+    );
+    const payload = result.structuredContent as {
+      frames: Array<{ id: string }>;
+    };
+    expect(payload.frames).toEqual([]);
+    const relay = relayOf(result) ?? [];
+    expect(relay.some((b) => b.id.endsWith("-text"))).toBe(false);
+  });
+
+  it("movement2/drafting/checking/community/intro with 1:1 stay unchanged: no payload frames and no text relay", async () => {
+    for (const part of [
+      "movement2",
+      "drafting",
+      "checking",
+      "community",
+      "intro",
+    ] as const) {
+      const result = await fetchObsStudyManualTool.handler(
+        {
+          reference: "1:1",
+          language: "en",
+          part,
+          format: "json",
+        },
+        emptyEnv(),
+        `relay-no-text-${part}`,
+      );
+      const payload = result.structuredContent as {
+        frames: Array<{ id: string }>;
+      };
+      expect(payload.frames, part).toEqual([]);
+      const relay = relayOf(result) ?? [];
+      expect(relay.some((b) => b.id.endsWith("-text")), part).toBe(false);
+    }
+  });
+
+  it("movement1 1:1 keeps frame text when include_answers=false", async () => {
+    const result = await fetchObsStudyManualTool.handler(
+      {
+        reference: "1:1",
+        language: "en",
+        part: "movement1",
+        include_answers: false,
+        format: "json",
+      },
+      emptyEnv(),
+      "relay-m1-1-1-no-answers",
+    );
+    const payload = result.structuredContent as {
+      frames: Array<{ id: string; text: string }>;
+    };
+    expect(payload.frames).toHaveLength(1);
+    expect(payload.frames[0].id).toBe("01-01");
+    expect(payload.frames[0].text).toContain(
+      "This is how God made everything in the beginning.",
+    );
+    const relay = relayOf(result) ?? [];
+    expect(relay.map((b) => b.id)).toContain("obs-en-01-01-text");
   });
 
   it("include_answers:false on a leaky frame omits it but keeps a trusted frame in the same story", async () => {
