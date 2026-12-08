@@ -280,16 +280,19 @@ export function buildStudyManualPayload(
 
   if (opts.section) movements = movements.filter((m) => m.id === 1);
 
+  const movement1FrameSlice =
+    part === "movement1" && ref.frame !== null && ref.frame > 0;
+
   movements = movements.map((m) => filterMovementForRef(m, ref));
 
   let frames = bundle.story.frames;
   if (ref.frame !== null && ref.frame > 0) {
     frames = frames.filter((f) => frameInRef(ref, f.index));
   }
-  if (questionsOnly) frames = [];
+  if (questionsOnly && !movement1FrameSlice) frames = [];
   if (part !== "full" && part !== "frames" && part !== "intro") {
-    // Keep frames only for full / frames / intro-adjacent whole-story views
-    if (narrow || part === "community") frames = [];
+    // Keep frame text in Movement 1 only when the reference names concrete frames.
+    if ((narrow || part === "community") && !movement1FrameSlice) frames = [];
   }
   if (part === "intro") frames = [];
   if (part === "frames") {
@@ -338,8 +341,8 @@ export function buildStudyManualPayload(
     const i = clientMovements.findIndex((m) => m.id === id);
     return i === -1 ? null : `movements[${i}]`;
   };
-  const showFrames = part === "full" || part === "frames";
   const outFrames = part === "intro" || part === "community" ? [] : frames;
+  const showFrames = outFrames.length > 0;
 
   return {
     resourceType: "obs-tf" as const,

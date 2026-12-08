@@ -58,7 +58,7 @@ export function buildStudyManualRelayBlocks(
   options?: StudyManualRelayOptions,
 ): RelayBlock[] {
   const language = payload.language;
-  const wantText = payload.part === "full" || payload.part === "frames";
+  const wantText = payload.frames.length > 0;
 
   // Prefer the answer-bearing source so include_answers:false still relays.
   const observationMovements = options?.trustMovements ?? payload.movements;

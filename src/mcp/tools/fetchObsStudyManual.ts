@@ -39,6 +39,7 @@ const PART_DESCRIPTION =
   "Optional session part for translator workflows. " +
   "full (default) | intro | frames | community | movement1–movement5 | " +
   "drafting | checking | conclusion. " +
+  "With part=movement1 and a frame/range reference, include that frame's OBS text. " +
   "Content is always resolved (shared TX and story-unique inline look the same). " +
   "Prefer part over inventing your own section order; the second text block names the next part and its call.";
 
@@ -73,7 +74,7 @@ const inputSchema = z.object({
     .optional()
     .describe(
       'Optional: only one Movement 1 list, "observation" (Observation Questions) or ' +
-        '"translation" (Translation Questions). Implies part movement1.',
+        '"translation" (Translation Questions). Implies part movement1; frame/range refs keep that frame text.',
     ),
   format: z
     .enum(["json", "md", "text"])
