@@ -142,7 +142,7 @@ describe("studyManual (#36)", () => {
     // Parsed lists cover Movement 1, so its raw markdown is not repeated.
     expect(m1.markdown).toBeUndefined();
     const md = formatStudyManualMd(payload);
-    expect(md).toMatch(/#### 01-05/);
+    expect(md).toMatch(/^### 01-05$/m);
     expect(md).not.toMatch(/01-04|01-09|01-16/);
   });
 

@@ -250,7 +250,8 @@ export function buildStudyManualPayload(
     opts.section && (opts.part ?? "full") === "full" && opts.movement === undefined
       ? "movement1"
       : resolvePart(opts);
-  // A section is one compact list: no story text, devotion or wrap-up around it.
+  // A section is one compact list: no devotion or wrap-up around it, and story
+  // text only for the frames a frame reference names.
   // Leaving out answers alone changes nothing else.
   const questionsOnly = opts.section !== undefined;
   const narrow =
@@ -341,8 +342,10 @@ export function buildStudyManualPayload(
     const i = clientMovements.findIndex((m) => m.id === id);
     return i === -1 ? null : `movements[${i}]`;
   };
+  // The Movement 1 frame slice carries frame text only: no Bible-source line
+  // and no frames section.
+  const showFrames = part === "full" || part === "frames";
   const outFrames = part === "intro" || part === "community" ? [] : frames;
-  const showFrames = outFrames.length > 0;
 
   return {
     resourceType: "obs-tf" as const,
@@ -442,6 +445,24 @@ function movementHeading(m: StudyManualMovement): string {
   return `## Movement ${m.id}: ${m.title}`;
 }
 
+type ObservationBlock = NonNullable<StudyManualMovement["observation"]>[number];
+type TranslationBlock = NonNullable<StudyManualMovement["translation"]>[number];
+
+function appendObservationItems(lines: string[], block: ObservationBlock): void {
+  for (const item of block.items) {
+    lines.push(`- **Q:** ${item.question}`);
+    if (item.answer) lines.push(`  - **A:** ${item.answer}`);
+  }
+  lines.push("");
+}
+
+function appendTranslationTerms(lines: string[], block: TranslationBlock): void {
+  for (const t of block.terms) {
+    lines.push(`- **${t.term}:** ${t.guidance}`);
+  }
+  lines.push("");
+}
+
 function appendMovementStructured(lines: string[], m: StudyManualMovement): void {
   if (m.observation?.length) {
     lines.push("### Observation Questions");
@@ -449,11 +470,7 @@ function appendMovementStructured(lines: string[], m: StudyManualMovement): void
     for (const block of m.observation) {
       lines.push(`#### ${block.frameId}`);
       lines.push("");
-      for (const item of block.items) {
-        lines.push(`- **Q:** ${item.question}`);
-        if (item.answer) lines.push(`  - **A:** ${item.answer}`);
-      }
-      lines.push("");
+      appendObservationItems(lines, block);
     }
   }
   if (m.translation?.length) {
@@ -462,10 +479,7 @@ function appendMovementStructured(lines: string[], m: StudyManualMovement): void
     for (const block of m.translation) {
       lines.push(`#### ${block.frameId}`);
       lines.push("");
-      for (const t of block.terms) {
-        lines.push(`- **${t.term}:** ${t.guidance}`);
-      }
-      lines.push("");
+      appendTranslationTerms(lines, block);
     }
   }
   if (m.discourse?.length) {
@@ -518,8 +532,47 @@ function appendMovementStructured(lines: string[], m: StudyManualMovement): void
   }
 }
 
+/**
+ * Movement 1 for a frame reference, panel by panel: each frame's text, then
+ * that frame's Observation and Translation Questions.
+ */
+function appendMovement1ByFrame(
+  lines: string[],
+  m: StudyManualMovement,
+  frames: StudyManualPayload["frames"],
+): void {
+  for (const f of frames) {
+    lines.push(`### ${f.id}`);
+    lines.push("");
+    lines.push(f.text);
+    lines.push("");
+    const observation = m.observation?.filter((b) => b.frameId === f.id) ?? [];
+    if (observation.length) {
+      lines.push("#### Observation Questions");
+      lines.push("");
+      for (const block of observation) appendObservationItems(lines, block);
+    }
+    const translation = m.translation?.filter((b) => b.frameId === f.id) ?? [];
+    if (translation.length) {
+      lines.push("#### Translation Questions");
+      lines.push("");
+      for (const block of translation) appendTranslationTerms(lines, block);
+    }
+  }
+  const shown = new Set(frames.map((f) => f.id));
+  appendMovementStructured(lines, {
+    ...m,
+    observation: m.observation?.filter((b) => !shown.has(b.frameId)),
+    translation: m.translation?.filter((b) => !shown.has(b.frameId)),
+  });
+}
+
 export function formatStudyManualMd(data: StudyManualPayload): string {
   const lines: string[] = [];
+  const m1ByFrame =
+    data.part === "movement1" &&
+    data.frames.length > 0 &&
+    data.movements.some((m) => m.id === 1);
   lines.push(`# ${data.storyTitle} (OBS ${data.reference})`);
   lines.push("");
   if (data.part && data.part !== "full") {
@@ -536,7 +589,7 @@ export function formatStudyManualMd(data: StudyManualPayload): string {
     lines.push(`**Metanarrative:** ${data.intro.metanarrative}`);
     lines.push("");
   }
-  if (data.frames.length) {
+  if (data.frames.length && !m1ByFrame) {
     lines.push("## Story frames");
     lines.push("");
     for (const f of data.frames) {
@@ -559,7 +612,8 @@ export function formatStudyManualMd(data: StudyManualPayload): string {
   for (const m of data.movements) {
     lines.push(movementHeading(m));
     lines.push("");
-    appendMovementStructured(lines, m);
+    if (m1ByFrame && m.id === 1) appendMovement1ByFrame(lines, m, data.frames);
+    else appendMovementStructured(lines, m);
   }
   // Top-level drafting/checking when movements were stripped (part filter)
   if (

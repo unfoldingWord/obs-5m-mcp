@@ -109,7 +109,7 @@ export function buildStudyManualRelayBlocks(
     }
   }
 
-  // Observation-only parts (e.g. movement1): frames are empty on the payload.
+  // Observation without a frame in payload.frames (e.g. whole-story movement1).
   for (const frameId of obsByFrame.keys()) {
     pushObs(frameId);
   }
