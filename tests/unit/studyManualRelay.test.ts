@@ -167,6 +167,55 @@ describe("buildStudyManualRelayBlocks", () => {
     ]);
   });
 
+  it("keeps source punctuation when guidance starts with punctuation", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [{ term: "Aku akan menjadi Allah mereka", guidance: ". Ini berarti Allah akan menyertai umat-Nya." }],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload).filter((b) =>
+      b.id.includes("-translation-"),
+    );
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].text).toBe(
+      "**Aku akan menjadi Allah mereka**. Ini berarti Allah akan menyertai umat-Nya.",
+    );
+  });
+
+  it("strips html comments from translation guidance", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [{ term: "made it holy", guidance: "God set it apart.\n\n<!-- page break -->" }],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload).filter((b) =>
+      b.id.includes("-translation-"),
+    );
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].text).toBe("**made it holy** God set it apart.");
+    expect(blocks[0].text).not.toContain("<!--");
+  });
+
   it("omits translation relay for a frame when any term entry is malformed", () => {
     const payload = syntheticPayload({
       movements: [
@@ -181,6 +230,30 @@ describe("buildStudyManualRelayBlocks", () => {
                 { term: "valid", guidance: "Valid guidance." },
                 { term: "", guidance: "Missing term must reject frame block." },
               ],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload);
+    expect(blocks.some((b) => b.id.includes("-translation-"))).toBe(false);
+  });
+
+  it("omits all translation relay entries for a duplicated frame when one duplicate block is malformed", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [{ term: "valid", guidance: "Valid guidance." }],
+            },
+            {
+              frameId: "01-05",
+              terms: [{ term: "", guidance: "Malformed duplicate must reject frame." }],
             },
           ],
         },

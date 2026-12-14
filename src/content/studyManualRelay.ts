@@ -13,6 +13,8 @@ export interface RelayBlock {
 
 const RELAY_ID = /^[A-Za-z0-9._-]{1,128}$/;
 const QUESTION_MARK = /[?？؟]$/;
+const HTML_COMMENT = /<!--[\s\S]*?-->/g;
+const NO_SPACE_BEFORE_GUIDANCE = /^[.,:;!?]/;
 
 type ObsItem = { question: string; answer?: string };
 type TranslationTerm = { term: string; guidance: string };
@@ -39,9 +41,10 @@ function translationEntries(terms: TranslationTerm[]): string[] | null {
   const out: string[] = [];
   for (const term of terms) {
     const head = term.term.trim();
-    const guidance = term.guidance.trim();
+    const guidance = term.guidance.replace(HTML_COMMENT, "").trim();
     if (!head || !guidance) return null;
-    out.push(`**${head}** ${guidance}`);
+    const joiner = NO_SPACE_BEFORE_GUIDANCE.test(guidance) ? "" : " ";
+    out.push(`**${head}**${joiner}${guidance}`);
   }
   return out;
 }
@@ -80,6 +83,7 @@ export function buildStudyManualRelayBlocks(
 ): RelayBlock[] {
   const language = payload.language;
   const wantText = payload.frames.length > 0;
+  const wantTranslation = payload.frame !== null && payload.frame > 0;
 
   // Prefer the answer-bearing source so include_answers:false still relays.
   const observationMovements = options?.trustMovements ?? payload.movements;
@@ -99,11 +103,17 @@ export function buildStudyManualRelayBlocks(
   }
 
   const translationByFrame = new Map<string, string[]>();
+  const rejectedTranslationFrames = new Set<string>();
   for (const m of translationMovements) {
     if (m.id !== 1 || !m.translation) continue;
     for (const block of m.translation) {
+      if (rejectedTranslationFrames.has(block.frameId)) continue;
       const entries = translationEntries(block.terms);
-      if (!entries?.length) continue;
+      if (!entries?.length) {
+        rejectedTranslationFrames.add(block.frameId);
+        translationByFrame.delete(block.frameId);
+        continue;
+      }
       const prev = translationByFrame.get(block.frameId);
       translationByFrame.set(
         block.frameId,
@@ -140,6 +150,7 @@ export function buildStudyManualRelayBlocks(
   };
 
   const pushTranslation = (frameId: string) => {
+    if (!wantTranslation) return;
     const entries = translationByFrame.get(frameId);
     if (!entries?.length) return;
     for (let i = 0; i < entries.length; i += 1) {

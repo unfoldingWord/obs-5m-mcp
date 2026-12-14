@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import idBundle from "../../data/obs-tf-md/id/bundle.json";
 import type { Env } from "../../src/mcp/agent.js";
 import { registerTools } from "../../src/mcp/registerTools.js";
 import { fetchObsStudyManualTool } from "../../src/mcp/tools/fetchObsStudyManual.js";
@@ -11,7 +12,6 @@ import {
   emptyEnv,
   loadFixture,
   restoreFetch,
-  stubIndonesianDcsFetch,
   stubDcsFetch,
 } from "../helpers/mockDcsFetch.js";
 
@@ -37,10 +37,16 @@ function expectQuestionOnlyObservationText(blocks: RelayBlock[]): void {
   }
 }
 
-function sourceTranslationEntriesForFrame(frameId: string): string[] {
-  const md = loadFixture("obs_story_1.md").replace(/\r\n/g, "\n");
-  const transSection = md.split("### Translation Questions")[1];
-  expect(transSection).toBeDefined();
+function sourceTranslationEntriesFromStory(storyMd: string, frameId: string): string[] {
+  const md = storyMd.replace(/\r\n/g, "\n");
+  const heading =
+    /^###\s+(?:Translation Questions|Pertanyaan[- ]*Pertanyaan(?:-)?\s*(?:Penerjemahan|terjemahan)|2\.2\b).*$/im.exec(
+      md,
+    );
+  expect(heading).not.toBeNull();
+  const rest = md.slice(heading!.index + heading![0].length);
+  const end = /^##\s+/m.exec(rest);
+  const transSection = (end ? rest.slice(0, end.index) : rest).trim();
   const frameBlock = new RegExp(
     `####\\s+${frameId}\\s+[\\s\\S]*?(?=\\n####\\s+\\d{2}-\\d{2}\\s|$)`,
   ).exec(transSection);
@@ -49,7 +55,12 @@ function sourceTranslationEntriesForFrame(frameId: string): string[] {
   return body
     .split(/\n\s*\n/)
     .map((entry) => entry.trim())
-    .filter(Boolean);
+    .filter((entry) => entry.length > 0)
+    .filter((entry) => !/^<!--[\s\S]*-->$/.test(entry));
+}
+
+function sourceTranslationEntriesForFrame(frameId: string): string[] {
+  return sourceTranslationEntriesFromStory(loadFixture("obs_story_1.md"), frameId);
 }
 
 /** Story 1 with a leaky multi-line answer on frame 01-05; 01-06 stays well-formed. */
@@ -273,6 +284,27 @@ describe("fetch_obs_study_manual relay blocks", () => {
     expect(translated.join("\n\n")).toBe(source.join("\n\n"));
   });
 
+  it("movement1 explicit frames 1:1 through 1:16 match source translation entries panel-by-panel", async () => {
+    for (let frame = 1; frame <= 16; frame += 1) {
+      const frameId = `01-${String(frame).padStart(2, "0")}`;
+      const result = await fetchObsStudyManualTool.handler(
+        {
+          reference: `1:${frame}`,
+          language: "en",
+          part: "movement1",
+          format: "json",
+        },
+        emptyEnv(),
+        `relay-m1-source-${frameId}`,
+      );
+      const translated = (relayOf(result) ?? [])
+        .filter((b) => b.id.startsWith(`obs-en-${frameId}-translation-`))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((b) => b.text);
+      expect(translated).toEqual(sourceTranslationEntriesForFrame(frameId));
+    }
+  });
+
   it("translation relay ids stay stable across movement1 aliases and include_answers values", async () => {
     const variants = [
       {
@@ -318,6 +350,79 @@ describe("fetch_obs_study_manual relay blocks", () => {
             .filter((id) => id.startsWith("obs-en-01-01-translation-")) ?? [];
         expect(ids, `${variant.label} ${include_answers}`).toEqual(expected);
       }
+    }
+  });
+
+  it("json, md and text keep identical per-term translation relay ids for movement1 1:1", async () => {
+    const args = {
+      reference: "1:1",
+      language: "en",
+      part: "movement1" as const,
+    };
+    const expected = [
+      "obs-en-01-01-translation-1",
+      "obs-en-01-01-translation-2",
+      "obs-en-01-01-translation-3",
+      "obs-en-01-01-translation-4",
+      "obs-en-01-01-translation-5",
+    ];
+    for (const format of ["json", "md", "text"] as const) {
+      const result = await fetchObsStudyManualTool.handler(
+        { ...args, format },
+        emptyEnv(),
+        `relay-format-1-1-${format}`,
+      );
+      const ids = (relayOf(result) ?? [])
+        .map((b) => b.id)
+        .filter((id) => id.startsWith("obs-en-01-01-translation-"));
+      expect(ids).toEqual(expected);
+    }
+  });
+
+  it("full story references keep relay limited to text+observation (no translation blocks)", async () => {
+    const cases = [
+      { label: "whole story", args: { reference: "1", part: "full" as const } },
+      { label: "frame zero", args: { reference: "1:0", part: "full" as const } },
+    ] as const;
+    for (const entry of cases) {
+      const result = await fetchObsStudyManualTool.handler(
+        {
+          ...entry.args,
+          language: "en",
+          format: "json",
+        },
+        emptyEnv(),
+        `relay-full-no-translation-${entry.label.replace(/\s+/g, "-")}`,
+      );
+      const relay = relayOf(result) ?? [];
+      expect(relay.some((b) => b.id.includes("-translation-")), entry.label).toBe(
+        false,
+      );
+      expect(relay.some((b) => b.id.endsWith("-text")), entry.label).toBe(true);
+      expect(relay.some((b) => b.id.endsWith("-observation")), entry.label).toBe(
+        true,
+      );
+    }
+  });
+
+  it("strips non-source HTML comments from translation relay text on frame 01-16 and ranges ending there", async () => {
+    for (const reference of ["1:16", "1:15-16"] as const) {
+      const result = await fetchObsStudyManualTool.handler(
+        {
+          reference,
+          language: "en",
+          part: "movement1",
+          format: "json",
+        },
+        emptyEnv(),
+        `relay-no-comments-${reference}`,
+      );
+      const frame16 = (relayOf(result) ?? []).filter((b) =>
+        b.id.startsWith("obs-en-01-16-translation-"),
+      );
+      expect(frame16.length).toBeGreaterThan(0);
+      expect(frame16.some((b) => b.text.includes("<!--"))).toBe(false);
+      expect(frame16.map((b) => b.text)).toEqual(sourceTranslationEntriesForFrame("01-16"));
     }
   });
 
@@ -477,21 +582,29 @@ describe("fetch_obs_study_manual relay blocks", () => {
     }
   });
 
-  it("non-English languages keep per-term translation ids with their language code", async () => {
-    stubIndonesianDcsFetch();
+  it("Indonesian local data keeps source punctuation and per-term ids", async () => {
+    const idStories = (idBundle as { stories: Record<string, string> }).stories;
+    const source = sourceTranslationEntriesFromStory(idStories["5"], "05-03");
+    expect(source.length).toBeGreaterThan(0);
     const result = await fetchObsStudyManualTool.handler(
       {
-        reference: "1:1",
+        reference: "5:3",
         language: "id",
         part: "movement1",
         format: "json",
       },
       emptyEnv(),
-      "relay-id-translation-1-1",
+      "relay-id-translation-5-3",
     );
     const relay = relayOf(result) ?? [];
-    expect(relay.some((b) => b.id === "obs-id-01-01-translation-1")).toBe(true);
-    expect(relay.some((b) => b.id === "obs-id-01-01-translation-5")).toBe(true);
+    const translated = relay
+      .filter((b) => b.id.startsWith("obs-id-05-03-translation-"))
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((b) => b.text);
+    expect(translated).toEqual(source);
+    for (const text of translated) {
+      expect(text).not.toMatch(/\*\*[^*]+\*\*\s+[.,:;!?]/);
+    }
   });
 
   it("movement1 1:1 keeps frame text when include_answers=false", async () => {
