@@ -15,14 +15,35 @@ const RELAY_ID = /^[A-Za-z0-9._-]{1,128}$/;
 const QUESTION_MARK = /[?？؟]$/;
 
 type ObsItem = { question: string; answer?: string };
+type TranslationTerm = { term: string; guidance: string };
 
 function relayId(
   language: string,
   frameId: string,
-  kind: "text" | "observation",
+  kind: "text" | "observation" | "translation",
+  position?: number,
 ): string | null {
-  const id = `obs-${language}-${frameId}-${kind}`;
+  const suffix =
+    kind === "translation" ? `translation-${position ?? 0}` : kind;
+  const id = `obs-${language}-${frameId}-${suffix}`;
   return RELAY_ID.test(id) ? id : null;
+}
+
+/**
+ * Keep source wording verbatim from the parsed term/guidance pair.
+ * If one entry is malformed (missing term or guidance), skip that frame block
+ * to avoid fabricating a partial relay id sequence.
+ */
+function translationEntries(terms: TranslationTerm[]): string[] | null {
+  if (terms.length === 0) return null;
+  const out: string[] = [];
+  for (const term of terms) {
+    const head = term.term.trim();
+    const guidance = term.guidance.trim();
+    if (!head || !guidance) return null;
+    out.push(`**${head}** ${guidance}`);
+  }
+  return out;
 }
 
 /**
@@ -62,6 +83,7 @@ export function buildStudyManualRelayBlocks(
 
   // Prefer the answer-bearing source so include_answers:false still relays.
   const observationMovements = options?.trustMovements ?? payload.movements;
+  const translationMovements = options?.trustMovements ?? payload.movements;
 
   const obsByFrame = new Map<string, ObsItem[]>();
   for (const m of observationMovements) {
@@ -76,9 +98,24 @@ export function buildStudyManualRelayBlocks(
     }
   }
 
+  const translationByFrame = new Map<string, string[]>();
+  for (const m of translationMovements) {
+    if (m.id !== 1 || !m.translation) continue;
+    for (const block of m.translation) {
+      const entries = translationEntries(block.terms);
+      if (!entries?.length) continue;
+      const prev = translationByFrame.get(block.frameId);
+      translationByFrame.set(
+        block.frameId,
+        prev ? [...prev, ...entries] : [...entries],
+      );
+    }
+  }
+
   const blocks: RelayBlock[] = [];
   const seenObs = new Set<string>();
   const seenText = new Set<string>();
+  const seenTranslation = new Set<string>();
 
   const pushText = (frameId: string, text: string) => {
     if (!wantText) return;
@@ -102,10 +139,22 @@ export function buildStudyManualRelayBlocks(
     });
   };
 
+  const pushTranslation = (frameId: string) => {
+    const entries = translationByFrame.get(frameId);
+    if (!entries?.length) return;
+    for (let i = 0; i < entries.length; i += 1) {
+      const id = relayId(language, frameId, "translation", i + 1);
+      if (!id || seenTranslation.has(id)) continue;
+      seenTranslation.add(id);
+      blocks.push({ id, text: entries[i] });
+    }
+  };
+
   if (wantText) {
     for (const frame of payload.frames) {
       pushText(frame.id, frame.text);
       pushObs(frame.id);
+      pushTranslation(frame.id);
     }
   }
 

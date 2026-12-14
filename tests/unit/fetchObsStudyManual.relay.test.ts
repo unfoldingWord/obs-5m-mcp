@@ -11,6 +11,7 @@ import {
   emptyEnv,
   loadFixture,
   restoreFetch,
+  stubIndonesianDcsFetch,
   stubDcsFetch,
 } from "../helpers/mockDcsFetch.js";
 
@@ -34,6 +35,21 @@ function expectQuestionOnlyObservationText(blocks: RelayBlock[]): void {
       );
     }
   }
+}
+
+function sourceTranslationEntriesForFrame(frameId: string): string[] {
+  const md = loadFixture("obs_story_1.md").replace(/\r\n/g, "\n");
+  const transSection = md.split("### Translation Questions")[1];
+  expect(transSection).toBeDefined();
+  const frameBlock = new RegExp(
+    `####\\s+${frameId}\\s+[\\s\\S]*?(?=\\n####\\s+\\d{2}-\\d{2}\\s|$)`,
+  ).exec(transSection);
+  expect(frameBlock).not.toBeNull();
+  const body = frameBlock![0].replace(/^####[^\n]*\n/, "").trim();
+  return body
+    .split(/\n\s*\n/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
 }
 
 /** Story 1 with a leaky multi-line answer on frame 01-05; 01-06 stays well-formed. */
@@ -220,9 +236,88 @@ describe("fetch_obs_study_manual relay blocks", () => {
     expect(blocks.map((b) => b.id)).toEqual([
       "obs-en-01-05-text",
       "obs-en-01-05-observation",
+      "obs-en-01-05-translation-1",
     ]);
     for (const block of blocks) {
       expect(block.id).toMatch(/-01-05-/);
+    }
+  });
+
+  it("movement1 1:1 emits one translation relay block per source term entry in order", async () => {
+    const result = await fetchObsStudyManualTool.handler(
+      {
+        reference: "1:1",
+        language: "en",
+        part: "movement1",
+        format: "json",
+      },
+      emptyEnv(),
+      "relay-m1-translation-1-1",
+    );
+    const relay = relayOf(result) ?? [];
+    expect(relay.map((b) => b.id)).toEqual([
+      "obs-en-01-01-text",
+      "obs-en-01-01-observation",
+      "obs-en-01-01-translation-1",
+      "obs-en-01-01-translation-2",
+      "obs-en-01-01-translation-3",
+      "obs-en-01-01-translation-4",
+      "obs-en-01-01-translation-5",
+    ]);
+    const source = sourceTranslationEntriesForFrame("01-01");
+    expect(source).toHaveLength(5);
+    const translated = relay
+      .filter((b) => b.id.includes("-translation-"))
+      .map((b) => b.text);
+    expect(translated).toEqual(source);
+    expect(translated.join("\n\n")).toBe(source.join("\n\n"));
+  });
+
+  it("translation relay ids stay stable across movement1 aliases and include_answers values", async () => {
+    const variants = [
+      {
+        label: "part movement1",
+        args: { reference: "1:1", language: "en", part: "movement1" as const },
+      },
+      {
+        label: "movement alias",
+        args: { reference: "1:1", language: "en", movement: 1 },
+      },
+      {
+        label: "section translation",
+        args: { reference: "1:1", language: "en", section: "translation" as const },
+      },
+      {
+        label: "frame in range",
+        args: { reference: "1:1-2", language: "en", part: "movement1" as const },
+      },
+    ] as const;
+
+    const expected = [
+      "obs-en-01-01-translation-1",
+      "obs-en-01-01-translation-2",
+      "obs-en-01-01-translation-3",
+      "obs-en-01-01-translation-4",
+      "obs-en-01-01-translation-5",
+    ];
+
+    for (const variant of variants) {
+      for (const include_answers of [true, false] as const) {
+        const result = await fetchObsStudyManualTool.handler(
+          {
+            ...variant.args,
+            include_answers,
+            format: "json",
+          },
+          emptyEnv(),
+          `relay-stable-${variant.label}-${include_answers ? "answers" : "no-answers"}`,
+        );
+        const ids =
+          (relayOf(result) ?? [])
+            .map((b) => b.id)
+            .filter((id) => id.startsWith("obs-en-01-01-translation-")) ?? [];
+        expect(ids, `${variant.label} ${include_answers}`).toEqual(expected);
+      }
     }
   });
 
@@ -250,6 +345,11 @@ describe("fetch_obs_study_manual relay blocks", () => {
     expect(relay.map((b) => b.id)).toEqual([
       "obs-en-01-01-text",
       "obs-en-01-01-observation",
+      "obs-en-01-01-translation-1",
+      "obs-en-01-01-translation-2",
+      "obs-en-01-01-translation-3",
+      "obs-en-01-01-translation-4",
+      "obs-en-01-01-translation-5",
     ]);
     expect(relay[0].text).toBe(payload.frames[0].text);
 
@@ -346,6 +446,7 @@ describe("fetch_obs_study_manual relay blocks", () => {
     expect(payload.frames).toEqual([]);
     const relay = relayOf(result) ?? [];
     expect(relay.some((b) => b.id.endsWith("-text"))).toBe(false);
+    expect(relay.some((b) => b.id.includes("-translation-"))).toBe(false);
   });
 
   it("movement2/drafting/checking/community/intro with 1:1 stay unchanged: no payload frames and no text relay", async () => {
@@ -372,7 +473,25 @@ describe("fetch_obs_study_manual relay blocks", () => {
       expect(payload.frames, part).toEqual([]);
       const relay = relayOf(result) ?? [];
       expect(relay.some((b) => b.id.endsWith("-text")), part).toBe(false);
+      expect(relay.some((b) => b.id.includes("-translation-")), part).toBe(false);
     }
+  });
+
+  it("non-English languages keep per-term translation ids with their language code", async () => {
+    stubIndonesianDcsFetch();
+    const result = await fetchObsStudyManualTool.handler(
+      {
+        reference: "1:1",
+        language: "id",
+        part: "movement1",
+        format: "json",
+      },
+      emptyEnv(),
+      "relay-id-translation-1-1",
+    );
+    const relay = relayOf(result) ?? [];
+    expect(relay.some((b) => b.id === "obs-id-01-01-translation-1")).toBe(true);
+    expect(relay.some((b) => b.id === "obs-id-01-01-translation-5")).toBe(true);
   });
 
   it("movement1 1:1 keeps frame text when include_answers=false", async () => {

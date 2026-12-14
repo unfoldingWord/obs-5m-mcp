@@ -95,11 +95,99 @@ describe("buildStudyManualRelayBlocks", () => {
   });
 
   it("orders story order with text before observation for the same frame", () => {
-    const blocks = buildStudyManualRelayBlocks(syntheticPayload());
+    const blocks = buildStudyManualRelayBlocks(
+      syntheticPayload({
+        movements: [
+          {
+            id: 1,
+            title: "Biblical Interpretation",
+            observation: [
+              {
+                frameId: "01-05",
+                items: [
+                  {
+                    question: "What else did God create?",
+                    answer: DISTINCTIVE_ANSWER,
+                  },
+                ],
+              },
+            ],
+            translation: [
+              {
+                frameId: "01-05",
+                terms: [
+                  {
+                    term: "trees and plants",
+                    guidance:
+                      "How would you say **trees and plants** in your language?",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
     expect(blocks.map((b) => b.id)).toEqual([
       "obs-en-01-05-text",
       "obs-en-01-05-observation",
+      "obs-en-01-05-translation-1",
     ]);
+  });
+
+  it("uses one translation block per term and keeps markdown emphasis", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [
+                { term: "term one", guidance: "First **guidance** sentence." },
+                { term: "term two", guidance: "Second sentence?" },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload).filter((b) =>
+      b.id.includes("-translation-"),
+    );
+    expect(blocks.map((b) => b.id)).toEqual([
+      "obs-en-01-05-translation-1",
+      "obs-en-01-05-translation-2",
+    ]);
+    expect(blocks.map((b) => b.text)).toEqual([
+      "**term one** First **guidance** sentence.",
+      "**term two** Second sentence?",
+    ]);
+  });
+
+  it("omits translation relay for a frame when any term entry is malformed", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [
+                { term: "valid", guidance: "Valid guidance." },
+                { term: "", guidance: "Missing term must reject frame block." },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload);
+    expect(blocks.some((b) => b.id.includes("-translation-"))).toBe(false);
   });
 
   it("part=movement1 yields observation blocks only", () => {
