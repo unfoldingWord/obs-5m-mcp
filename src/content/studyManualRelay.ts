@@ -14,7 +14,17 @@ export interface RelayBlock {
 const RELAY_ID = /^[A-Za-z0-9._-]{1,128}$/;
 const QUESTION_MARK = /[?？؟]$/;
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
-const NO_SPACE_BEFORE_GUIDANCE = /^[.,:;!?]/;
+
+/** One paragraph break between the bold term heading and its guidance (relay transport). */
+export function formatTranslationRelayText(
+  term: string,
+  guidance: string,
+): string | null {
+  const head = term.trim();
+  const body = guidance.replace(HTML_COMMENT, "").trim();
+  if (!head || !body) return null;
+  return `**${head}**\n\n${body}`;
+}
 
 type ObsItem = { question: string; answer?: string };
 type TranslationTerm = { term: string; guidance: string };
@@ -40,11 +50,9 @@ function translationEntries(terms: TranslationTerm[]): string[] | null {
   if (terms.length === 0) return null;
   const out: string[] = [];
   for (const term of terms) {
-    const head = term.term.trim();
-    const guidance = term.guidance.replace(HTML_COMMENT, "").trim();
-    if (!head || !guidance) return null;
-    const joiner = NO_SPACE_BEFORE_GUIDANCE.test(guidance) ? "" : " ";
-    out.push(`**${head}**${joiner}${guidance}`);
+    const block = formatTranslationRelayText(term.term, term.guidance);
+    if (!block) return null;
+    out.push(block);
   }
   return out;
 }

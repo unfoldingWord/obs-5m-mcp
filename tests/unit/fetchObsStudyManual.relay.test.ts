@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -7,6 +8,9 @@ import idBundle from "../../data/obs-tf-md/id/bundle.json";
 import type { Env } from "../../src/mcp/agent.js";
 import { registerTools } from "../../src/mcp/registerTools.js";
 import { fetchObsStudyManualTool } from "../../src/mcp/tools/fetchObsStudyManual.js";
+import {
+  formatTranslationRelayText,
+} from "../../src/content/studyManualRelay.js";
 import * as studyManualRelay from "../../src/content/studyManualRelay.js";
 import {
   emptyEnv,
@@ -37,6 +41,25 @@ function expectQuestionOnlyObservationText(blocks: RelayBlock[]): void {
   }
 }
 
+const INDEPENDENT_OBS_STORY_1 =
+  "C:/Users/LENOVO/Git/Github/bt-servant-workspace/.cache/462/2026-12-14/obs_story_1.md";
+
+function independentObsStory1Markdown(): string {
+  if (existsSync(INDEPENDENT_OBS_STORY_1)) {
+    return readFileSync(INDEPENDENT_OBS_STORY_1, "utf8");
+  }
+  return loadFixture("obs_story_1.md");
+}
+
+function relayTranslationFromPublishedParagraph(entry: string): string {
+  const trimmed = entry.trim();
+  const m = /^\*\*([^*]+)\*\*\s*([\s\S]*)$/.exec(trimmed);
+  if (!m) return trimmed;
+  const formatted = formatTranslationRelayText(m[1], m[2]);
+  expect(formatted).not.toBeNull();
+  return formatted!;
+}
+
 function sourceTranslationEntriesFromStory(storyMd: string, frameId: string): string[] {
   const md = storyMd.replace(/\r\n/g, "\n");
   const heading =
@@ -56,7 +79,8 @@ function sourceTranslationEntriesFromStory(storyMd: string, frameId: string): st
     .split(/\n\s*\n/)
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0)
-    .filter((entry) => !/^<!--[\s\S]*-->$/.test(entry));
+    .filter((entry) => !/^<!--[\s\S]*-->$/.test(entry))
+    .map(relayTranslationFromPublishedParagraph);
 }
 
 function sourceTranslationEntriesForFrame(frameId: string): string[] {
@@ -603,8 +627,45 @@ describe("fetch_obs_study_manual relay blocks", () => {
       .map((b) => b.text);
     expect(translated).toEqual(source);
     for (const text of translated) {
-      expect(text).not.toMatch(/\*\*[^*]+\*\*\s+[.,:;!?]/);
+      expect(text).toMatch(/^\*\*[^*]+\*\*\n\n[\s\S]+$/);
     }
+  });
+
+  it("movement1 1:1 translation relay for 01-01 matches independent source with paragraph break after each term", async () => {
+    const expected = sourceTranslationEntriesFromStory(
+      independentObsStory1Markdown(),
+      "01-01",
+    );
+    expect(expected).toHaveLength(5);
+    expect(expected[0]).toMatch(/^\*\*God\*\*\n\nThe term \*\*God\*\* refers/);
+    const darkEmpty = expected[3];
+    expect(darkEmpty).toMatch(/^\*\*dark and empty\*\*\n\n/);
+    const questionCount = expected.reduce(
+      (n, entry) => n + (entry.match(/\?/g) ?? []).length,
+      0,
+    );
+    expect(questionCount).toBe(6);
+
+    const result = await fetchObsStudyManualTool.handler(
+      {
+        reference: "1:1",
+        language: "en",
+        part: "movement1",
+        format: "json",
+      },
+      emptyEnv(),
+      "relay-m1-01-01-paragraph-break",
+    );
+    const translated = (relayOf(result) ?? [])
+      .filter((b) => b.id.includes("-translation-"))
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((b) => b.text);
+    expect(translated).toEqual(expected);
+
+    const obs = (relayOf(result) ?? []).find((b) =>
+      b.id.endsWith("-observation"),
+    );
+    expect(obs!.text).not.toMatch(/\n\n\*\*God\*\*/);
   });
 
   it("movement1 1:1 keeps frame text when include_answers=false", async () => {

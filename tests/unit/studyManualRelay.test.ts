@@ -162,8 +162,8 @@ describe("buildStudyManualRelayBlocks", () => {
       "obs-en-01-05-translation-2",
     ]);
     expect(blocks.map((b) => b.text)).toEqual([
-      "**term one** First **guidance** sentence.",
-      "**term two** Second sentence?",
+      "**term one**\n\nFirst **guidance** sentence.",
+      "**term two**\n\nSecond sentence?",
     ]);
   });
 
@@ -188,7 +188,7 @@ describe("buildStudyManualRelayBlocks", () => {
     );
     expect(blocks).toHaveLength(1);
     expect(blocks[0].text).toBe(
-      "**Aku akan menjadi Allah mereka**. Ini berarti Allah akan menyertai umat-Nya.",
+      "**Aku akan menjadi Allah mereka**\n\n. Ini berarti Allah akan menyertai umat-Nya.",
     );
   });
 
@@ -212,7 +212,7 @@ describe("buildStudyManualRelayBlocks", () => {
       b.id.includes("-translation-"),
     );
     expect(blocks).toHaveLength(1);
-    expect(blocks[0].text).toBe("**made it holy** God set it apart.");
+    expect(blocks[0].text).toBe("**made it holy**\n\nGod set it apart.");
     expect(blocks[0].text).not.toContain("<!--");
   });
 
