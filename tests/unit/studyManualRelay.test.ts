@@ -6,6 +6,7 @@ import {
 } from "../../src/content/studyManual.js";
 import {
   buildStudyManualRelayBlocks,
+  formatTranslationRelayText,
   type RelayBlock,
 } from "../../src/content/studyManualRelay.js";
 import { loadStory1 } from "../fixtures/loadStory1.js";
@@ -54,6 +55,27 @@ function syntheticPayload(
   };
 }
 
+describe("formatTranslationRelayText", () => {
+  it("gains one byte vs the previous single-space separator", () => {
+    const term = "God";
+    const guidance =
+      "The term **God** refers to the eternal being who created the universe out of nothing.";
+    const prior = `**${term}** ${guidance}`;
+    const next = formatTranslationRelayText(term, guidance)!;
+    expect(next.length - prior.length).toBe(1);
+    expect(next).toBe(`**${term}**\n\n${guidance}`);
+  });
+
+  it("gains two bytes vs the previous glued punctuation separator", () => {
+    const term = "Aku akan menjadi Allah mereka";
+    const guidance = ". Ini berarti Allah akan menyertai umat-Nya.";
+    const prior = `**${term}**${guidance}`;
+    const next = formatTranslationRelayText(term, guidance)!;
+    expect(next.length - prior.length).toBe(2);
+    expect(next).toBe(`**${term}**\n\n${guidance}`);
+  });
+});
+
 describe("buildStudyManualRelayBlocks", () => {
   it("omits every answer string from observation block text", () => {
     const blocks = buildStudyManualRelayBlocks(syntheticPayload());
@@ -95,11 +117,172 @@ describe("buildStudyManualRelayBlocks", () => {
   });
 
   it("orders story order with text before observation for the same frame", () => {
-    const blocks = buildStudyManualRelayBlocks(syntheticPayload());
+    const blocks = buildStudyManualRelayBlocks(
+      syntheticPayload({
+        movements: [
+          {
+            id: 1,
+            title: "Biblical Interpretation",
+            observation: [
+              {
+                frameId: "01-05",
+                items: [
+                  {
+                    question: "What else did God create?",
+                    answer: DISTINCTIVE_ANSWER,
+                  },
+                ],
+              },
+            ],
+            translation: [
+              {
+                frameId: "01-05",
+                terms: [
+                  {
+                    term: "trees and plants",
+                    guidance:
+                      "How would you say **trees and plants** in your language?",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
     expect(blocks.map((b) => b.id)).toEqual([
       "obs-en-01-05-text",
       "obs-en-01-05-observation",
+      "obs-en-01-05-translation-1",
     ]);
+  });
+
+  it("uses one translation block per term and keeps markdown emphasis", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [
+                { term: "term one", guidance: "First **guidance** sentence." },
+                { term: "term two", guidance: "Second sentence?" },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload).filter((b) =>
+      b.id.includes("-translation-"),
+    );
+    expect(blocks.map((b) => b.id)).toEqual([
+      "obs-en-01-05-translation-1",
+      "obs-en-01-05-translation-2",
+    ]);
+    expect(blocks.map((b) => b.text)).toEqual([
+      "**term one**\n\nFirst **guidance** sentence.",
+      "**term two**\n\nSecond sentence?",
+    ]);
+  });
+
+  it("keeps source punctuation when guidance starts with punctuation", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [{ term: "Aku akan menjadi Allah mereka", guidance: ". Ini berarti Allah akan menyertai umat-Nya." }],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload).filter((b) =>
+      b.id.includes("-translation-"),
+    );
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].text).toBe(
+      "**Aku akan menjadi Allah mereka**\n\n. Ini berarti Allah akan menyertai umat-Nya.",
+    );
+  });
+
+  it("strips html comments from translation guidance", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [{ term: "made it holy", guidance: "God set it apart.\n\n<!-- page break -->" }],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload).filter((b) =>
+      b.id.includes("-translation-"),
+    );
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].text).toBe("**made it holy**\n\nGod set it apart.");
+    expect(blocks[0].text).not.toContain("<!--");
+  });
+
+  it("omits translation relay for a frame when any term entry is malformed", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [
+                { term: "valid", guidance: "Valid guidance." },
+                { term: "", guidance: "Missing term must reject frame block." },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload);
+    expect(blocks.some((b) => b.id.includes("-translation-"))).toBe(false);
+  });
+
+  it("omits all translation relay entries for a duplicated frame when one duplicate block is malformed", () => {
+    const payload = syntheticPayload({
+      movements: [
+        {
+          id: 1,
+          title: "Biblical Interpretation",
+          observation: [],
+          translation: [
+            {
+              frameId: "01-05",
+              terms: [{ term: "valid", guidance: "Valid guidance." }],
+            },
+            {
+              frameId: "01-05",
+              terms: [{ term: "", guidance: "Malformed duplicate must reject frame." }],
+            },
+          ],
+        },
+      ],
+    });
+    const blocks = buildStudyManualRelayBlocks(payload);
+    expect(blocks.some((b) => b.id.includes("-translation-"))).toBe(false);
   });
 
   it("part=movement1 yields observation blocks only", () => {

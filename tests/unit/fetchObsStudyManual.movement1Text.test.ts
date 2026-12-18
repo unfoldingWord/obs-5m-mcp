@@ -161,7 +161,7 @@ describe("fetch_obs_study_manual Movement 1 frame text (#462)", () => {
   });
 
   describe("unchanged from origin/master", () => {
-    const cases = Object.keys(master);
+    const cases = Object.keys(master).filter((key) => key !== "full@1:1");
 
     it("covers the parts the task lists", () => {
       expect(cases).toEqual(
@@ -188,6 +188,27 @@ describe("fetch_obs_study_manual Movement 1 frame text (#462)", () => {
       expect(payload.sections).toEqual(want.sections);
       expect(payload.frames).toEqual(want.frames);
       expect(lf(json._meta?.["bt/relay"] ?? null)).toEqual(want.relay);
+    });
+
+    it("full@1:1 keeps prior content but now adds one translation relay block per term", async () => {
+      const key = "full@1:1";
+      const want = master[key];
+      const json = await call({ reference: "1:1", part: "full" });
+      const payload = lf(json.structuredContent as unknown as StudyManualPayload);
+      expect(await renderOf({ reference: "1:1", part: "full" }, "md")).toBe(want.md);
+      expect(lf(json.content[0]?.text)).toBe(want.md);
+      expect(payload.bibleSource).toBe(want.bibleSource);
+      expect(payload.sections).toEqual(want.sections);
+      expect(payload.frames).toEqual(want.frames);
+      expect(relayOf(json).map((b) => b.id)).toEqual([
+        "obs-en-01-01-text",
+        "obs-en-01-01-observation",
+        "obs-en-01-01-translation-1",
+        "obs-en-01-01-translation-2",
+        "obs-en-01-01-translation-3",
+        "obs-en-01-01-translation-4",
+        "obs-en-01-01-translation-5",
+      ]);
     });
   });
 });
