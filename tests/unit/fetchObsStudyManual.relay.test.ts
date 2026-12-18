@@ -8,9 +8,6 @@ import idBundle from "../../data/obs-tf-md/id/bundle.json";
 import type { Env } from "../../src/mcp/agent.js";
 import { registerTools } from "../../src/mcp/registerTools.js";
 import { fetchObsStudyManualTool } from "../../src/mcp/tools/fetchObsStudyManual.js";
-import {
-  formatTranslationRelayText,
-} from "../../src/content/studyManualRelay.js";
 import * as studyManualRelay from "../../src/content/studyManualRelay.js";
 import {
   emptyEnv,
@@ -44,6 +41,12 @@ function expectQuestionOnlyObservationText(blocks: RelayBlock[]): void {
 const INDEPENDENT_OBS_STORY_1 =
   "C:/Users/LENOVO/Git/Github/bt-servant-workspace/.cache/462/2026-12-14/obs_story_1.md";
 
+/** Published obs_story_1.md #### 01-01 — both questions on dark/empty, no production formatter. */
+const RELAY_01_01_DARK_AND_EMPTY =
+  "**dark and empty**\n\nAt this time the earth had no light and was empty. How would you say that the earth was **dark** to mean the earth was completely dark without light? How would you say that the earth was **empty** as in God had not yet created anything except for the bare earth covered by water?";
+
+const PUBLISHED_HTML_COMMENT = /<!--[\s\S]*?-->/g;
+
 function independentObsStory1Markdown(): string {
   if (existsSync(INDEPENDENT_OBS_STORY_1)) {
     return readFileSync(INDEPENDENT_OBS_STORY_1, "utf8");
@@ -51,13 +54,16 @@ function independentObsStory1Markdown(): string {
   return loadFixture("obs_story_1.md");
 }
 
+/** Expected relay shape from published Movement 1 paragraphs (not studyManualRelay). */
 function relayTranslationFromPublishedParagraph(entry: string): string {
   const trimmed = entry.trim();
   const m = /^\*\*([^*]+)\*\*\s*([\s\S]*)$/.exec(trimmed);
   if (!m) return trimmed;
-  const formatted = formatTranslationRelayText(m[1], m[2]);
-  expect(formatted).not.toBeNull();
-  return formatted!;
+  const head = m[1].trim();
+  const body = m[2].replace(PUBLISHED_HTML_COMMENT, "").trim();
+  expect(head.length).toBeGreaterThan(0);
+  expect(body.length).toBeGreaterThan(0);
+  return `**${head}**\n\n${body}`;
 }
 
 function sourceTranslationEntriesFromStory(storyMd: string, frameId: string): string[] {
@@ -638,8 +644,7 @@ describe("fetch_obs_study_manual relay blocks", () => {
     );
     expect(expected).toHaveLength(5);
     expect(expected[0]).toMatch(/^\*\*God\*\*\n\nThe term \*\*God\*\* refers/);
-    const darkEmpty = expected[3];
-    expect(darkEmpty).toMatch(/^\*\*dark and empty\*\*\n\n/);
+    expect(expected[3]).toBe(RELAY_01_01_DARK_AND_EMPTY);
     const questionCount = expected.reduce(
       (n, entry) => n + (entry.match(/\?/g) ?? []).length,
       0,
@@ -661,6 +666,7 @@ describe("fetch_obs_study_manual relay blocks", () => {
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((b) => b.text);
     expect(translated).toEqual(expected);
+    expect(translated[3]).toBe(RELAY_01_01_DARK_AND_EMPTY);
 
     const obs = (relayOf(result) ?? []).find((b) =>
       b.id.endsWith("-observation"),

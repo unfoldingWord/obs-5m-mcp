@@ -6,6 +6,7 @@ import {
 } from "../../src/content/studyManual.js";
 import {
   buildStudyManualRelayBlocks,
+  formatTranslationRelayText,
   type RelayBlock,
 } from "../../src/content/studyManualRelay.js";
 import { loadStory1 } from "../fixtures/loadStory1.js";
@@ -53,6 +54,27 @@ function syntheticPayload(
     ...overrides,
   };
 }
+
+describe("formatTranslationRelayText", () => {
+  it("gains one byte vs the previous single-space separator", () => {
+    const term = "God";
+    const guidance =
+      "The term **God** refers to the eternal being who created the universe out of nothing.";
+    const prior = `**${term}** ${guidance}`;
+    const next = formatTranslationRelayText(term, guidance)!;
+    expect(next.length - prior.length).toBe(1);
+    expect(next).toBe(`**${term}**\n\n${guidance}`);
+  });
+
+  it("gains two bytes vs the previous glued punctuation separator", () => {
+    const term = "Aku akan menjadi Allah mereka";
+    const guidance = ". Ini berarti Allah akan menyertai umat-Nya.";
+    const prior = `**${term}**${guidance}`;
+    const next = formatTranslationRelayText(term, guidance)!;
+    expect(next.length - prior.length).toBe(2);
+    expect(next).toBe(`**${term}**\n\n${guidance}`);
+  });
+});
 
 describe("buildStudyManualRelayBlocks", () => {
   it("omits every answer string from observation block text", () => {
